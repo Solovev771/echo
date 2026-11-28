@@ -1,8 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { FlavorControls } from "@/components/stash/flavor-actions";
+import { useMemo } from "react";
+import { StockBadge, StockStepper, useStockAdjust } from "@/components/stash/stock-controls";
 import type { RunningLowRow } from "@/stash/stock-summary";
+
+type BrandGroup = {
+  brandId: string;
+  brandName: string;
+  rows: RunningLowRow[];
+};
 
 export function RunningLowList({
   venueSlug,
@@ -17,6 +24,20 @@ export function RunningLowList({
   rows: RunningLowRow[];
   lowGrams: number;
 }) {
+  const { adjust, busy } = useStockAdjust(venueSlug);
+  const groups = useMemo(() => {
+    const out: BrandGroup[] = [];
+    for (const row of rows) {
+      const last = out[out.length - 1];
+      if (!last || last.brandId !== row.brandId) {
+        out.push({ brandId: row.brandId, brandName: row.brandName, rows: [row] });
+      } else {
+        last.rows.push(row);
+      }
+    }
+    return out;
+  }, [rows]);
+
   return (
     <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#121110]/85">
       <div className="flex items-baseline justify-between gap-3 border-b border-white/8 px-4 py-3">
@@ -26,34 +47,40 @@ export function RunningLowList({
         <p className="text-xs text-[var(--aura-muted)]">{hint}</p>
       </div>
       <ul>
-        {rows.map((row, i) => (
-          <li
-            key={row.flavorId}
-            className={`flex items-center gap-2 px-4 py-2.5 ${i > 0 ? "border-t border-white/6" : ""}`}
-          >
-            <span className="min-w-0 flex-1">
+        {groups.map((group, gi) => (
+          <li key={group.brandId} className={gi > 0 ? "border-t border-white/10" : ""}>
+            <div className="flex items-center justify-between gap-2 bg-white/[0.03] px-4 py-2">
               <Link
-                href={`/stash/${venueSlug}/${row.brandId}`}
-                className="block truncate text-[11px] tracking-[0.08em] text-[var(--aura-muted)] uppercase hover:text-[#f0a65a]"
+                href={`/stash/${venueSlug}/${group.brandId}`}
+                className="truncate text-[11px] font-semibold tracking-[0.12em] text-[#f0a65a] uppercase"
               >
-                {row.brandName}
+                {group.brandName}
               </Link>
-              <span className="line-clamp-2 text-sm font-medium break-words">
-                {row.flavorName}
-                {row.packGrams ? ` · ${row.packGrams} г` : ""}
-              </span>
-            </span>
-            <FlavorControls
-              venueSlug={venueSlug}
-              flavor={{
-                id: row.flavorId,
-                name: row.flavorName,
-                grams: row.grams,
-                packGrams: row.packGrams,
-              }}
-              editable={false}
-              lowGrams={lowGrams}
-            />
+              <span className="text-[11px] text-[var(--aura-muted)] tabular-nums">{group.rows.length}</span>
+            </div>
+            <ul>
+              {group.rows.map((row) => (
+                <li
+                  key={row.flavorId}
+                  className="flex items-center gap-2 border-t border-white/5 px-4 py-2"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="line-clamp-2 text-sm font-medium break-words">{row.flavorName}</span>
+                    <span className="mt-0.5 flex items-center gap-2">
+                      <StockBadge grams={row.grams} lowGrams={lowGrams} />
+                      {row.packGrams ? (
+                        <span className="text-[11px] text-[var(--aura-muted)]">{row.packGrams} г пачка</span>
+                      ) : null}
+                    </span>
+                  </span>
+                  <StockStepper
+                    disabled={busy === row.flavorId}
+                    packGrams={row.packGrams}
+                    onAdjust={(delta) => adjust(row.flavorId, delta)}
+                  />
+                </li>
+              ))}
+            </ul>
           </li>
         ))}
       </ul>

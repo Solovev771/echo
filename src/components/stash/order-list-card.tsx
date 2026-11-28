@@ -1,30 +1,54 @@
 "use client";
 
-import { Check, Copy, Download } from "lucide-react";
+import { Check, Copy, Download, Loader2 } from "lucide-react";
 import { useState } from "react";
 
 export function OrderListCard({
   venueSlug,
-  text,
   total,
   brandCount,
 }: {
   venueSlug: string;
-  text: string;
   total: number;
   brandCount: number;
 }) {
   const [copied, setCopied] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [preview, setPreview] = useState<string | null>(null);
+
+  async function loadText() {
+    const res = await fetch(`/api/stash/order-list?venue=${encodeURIComponent(venueSlug)}`);
+    if (!res.ok) throw new Error("Не удалось получить список");
+    return res.text();
+  }
 
   async function copyAll() {
     setError("");
+    setBusy(true);
     try {
+      const text = preview ?? (await loadText());
+      if (!preview) setPreview(text);
       await navigator.clipboard.writeText(text);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
       setError("Не удалось скопировать — скачайте файл");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function showPreview() {
+    if (preview || busy) return;
+    setError("");
+    setBusy(true);
+    try {
+      setPreview(await loadText());
+    } catch {
+      setError("Не удалось открыть список");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -49,9 +73,16 @@ export function OrderListCard({
         <button
           type="button"
           onClick={copyAll}
-          className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--aura-glow)] px-3 text-sm font-semibold text-black active:scale-[0.98] sm:flex-none"
+          disabled={busy || total === 0}
+          className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--aura-glow)] px-3 text-sm font-semibold text-black active:scale-[0.98] disabled:opacity-50 sm:flex-none"
         >
-          {copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
+          {busy ? (
+            <Loader2 className="size-4 animate-spin" aria-hidden />
+          ) : copied ? (
+            <Check className="size-4" aria-hidden />
+          ) : (
+            <Copy className="size-4" aria-hidden />
+          )}
           {copied ? "Скопировано" : "Скопировать"}
         </button>
         <a
@@ -62,11 +93,23 @@ export function OrderListCard({
           <Download className="size-4" aria-hidden />
           Скачать .txt
         </a>
+        {total > 0 && !preview ? (
+          <button
+            type="button"
+            onClick={showPreview}
+            disabled={busy}
+            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/12 bg-transparent px-3 text-sm text-[var(--aura-muted)] transition hover:bg-white/5 disabled:opacity-50 sm:w-auto"
+          >
+            Показать текст
+          </button>
+        ) : null}
       </div>
       {error ? <p className="px-4 pb-2 text-sm text-red-400">{error}</p> : null}
-      <pre className="max-h-80 overflow-auto border-t border-white/8 bg-black/35 px-4 py-3 font-mono text-[12px] leading-relaxed whitespace-pre-wrap text-[var(--aura-white)]/90">
-        {text}
-      </pre>
+      {preview ? (
+        <pre className="max-h-80 overflow-auto border-t border-white/8 bg-black/35 px-4 py-3 font-mono text-[12px] leading-relaxed whitespace-pre-wrap text-[var(--aura-white)]/90">
+          {preview}
+        </pre>
+      ) : null}
     </section>
   );
 }
