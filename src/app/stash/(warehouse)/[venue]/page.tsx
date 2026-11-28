@@ -1,5 +1,5 @@
 import { asc } from "drizzle-orm";
-import { AlertTriangle, Layers, Package, Plus, Scale } from "lucide-react";
+import { AlertTriangle, ClipboardList, Layers, Package, Plus, Scale } from "lucide-react";
 import Link from "next/link";
 import { AddBrandButton } from "@/components/stash/brand-admin";
 import { BrandTable, type BrandRow } from "@/components/stash/brand-table";
@@ -45,6 +45,13 @@ export default async function VenueBrandsPage({
           <h1 className="text-2xl font-semibold md:text-3xl">Склад</h1>
           <div className="flex flex-wrap gap-2">
             {user.role === "admin" ? <AddBrandButton venueSlug={venue.slug} /> : null}
+            <Link
+              href={`/stash/${venue.slug}/low#zakaz`}
+              className="flex h-11 items-center gap-1.5 rounded-xl border border-white/12 bg-white/5 px-4 text-sm font-semibold transition hover:bg-white/10 active:scale-[0.98] md:h-10"
+            >
+              <ClipboardList className="size-4" aria-hidden />
+              Список на заказ
+            </Link>
             <Link
               href={`/stash/${venue.slug}/supplies/new`}
               className="flex h-11 items-center gap-1.5 rounded-xl bg-[var(--aura-glow)] px-4 text-sm font-semibold text-black transition hover:brightness-110 active:scale-[0.98] md:h-10"

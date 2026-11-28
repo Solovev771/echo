@@ -29,7 +29,10 @@ export function OrderListCard({
   }
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#121110]/85">
+    <section
+      id="zakaz"
+      className="scroll-mt-24 overflow-hidden rounded-2xl border border-[#f0a65a]/35 bg-[#121110]/85"
+    >
       <div className="border-b border-white/8 px-4 py-3.5">
         <h2 className="font-semibold">Список на заказ</h2>
         <p className="mt-1 text-sm text-[var(--aura-muted)]">

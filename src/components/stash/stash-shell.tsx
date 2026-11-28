@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   Blend,
   ChevronRight,
+  ClipboardList,
   Flame,
   History,
   LogOut,
@@ -307,6 +308,12 @@ export function StashShell({
                 Новая поставка
               </Link>
               <ul className="overflow-hidden rounded-xl border border-white/10">
+                <SheetLink
+                  href={`/stash/${venue.slug}/low#zakaz`}
+                  icon={ClipboardList}
+                  label="Список на заказ"
+                  hint="≤ 100 г, бренд за брендом, файл"
+                />
                 <SheetLink href={`/stash/${venue.slug}/supplies`} icon={Truck} label="Поставки" hint="Все приёмки табака" />
                 <SheetLink href={`/stash/${venue.slug}/mixes`} icon={Blend} label="Миксы" hint="Чаша из того, что на точке" />
                 <SheetLink
