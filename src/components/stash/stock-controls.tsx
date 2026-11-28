@@ -58,6 +58,9 @@ export function StockBadge({ grams, lowGrams = LOW_STOCK_GRAMS }: { grams: numbe
   );
 }
 
+/** Fallback step when pack size is not filled in yet — better a working ± than a missing control. */
+const DEFAULT_STEP_GRAMS = 50;
+
 export function StockStepper({
   disabled,
   onAdjust,
@@ -68,8 +71,9 @@ export function StockStepper({
   /** When set, each tap adds or removes one pack of this size. */
   packGrams?: number;
 }) {
-  const step = packGrams && packGrams > 0 ? packGrams : 0;
-  if (!step) return null;
+  const fromPack = packGrams && packGrams > 0 ? packGrams : 0;
+  const step = fromPack || DEFAULT_STEP_GRAMS;
+  const labelUnit = fromPack ? `1 пачку, ${step} г` : `${step} г (грамовка не указана)`;
   return (
     <div className="flex shrink-0 items-center gap-1.5">
       <button
@@ -77,20 +81,20 @@ export function StockStepper({
         disabled={disabled}
         onClick={() => onAdjust(-step)}
         className="stash-hit flex h-10 min-w-10 items-center justify-center gap-0.5 rounded-lg border border-white/20 bg-white/5 px-2 text-xs text-[var(--aura-white)]/90 disabled:opacity-40 md:h-8 md:min-w-8"
-        aria-label={`Списать 1 пачку, ${step} г`}
+        aria-label={`Списать ${labelUnit}`}
       >
         <Minus className="size-3.5" aria-hidden />
-        <span className="tabular-nums">1</span>
+        <span className="tabular-nums">{fromPack ? "1" : step}</span>
       </button>
       <button
         type="button"
         disabled={disabled}
         onClick={() => onAdjust(step)}
         className="stash-hit flex h-10 min-w-10 items-center justify-center gap-0.5 rounded-lg border border-[var(--aura-amber)]/55 bg-[var(--aura-amber)]/15 px-2 text-xs font-medium text-[#f0a65a] disabled:opacity-40 md:h-8 md:min-w-8"
-        aria-label={`Добавить 1 пачку, ${step} г`}
+        aria-label={`Добавить ${labelUnit}`}
       >
         <Plus className="size-3.5" aria-hidden />
-        <span className="tabular-nums">1</span>
+        <span className="tabular-nums">{fromPack ? "1" : step}</span>
       </button>
     </div>
   );

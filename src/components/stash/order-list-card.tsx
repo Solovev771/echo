@@ -88,6 +88,7 @@ export function OrderListCard({
         <a
           href={`/api/stash/order-list?venue=${encodeURIComponent(venueSlug)}`}
           download
+          aria-label="Скачать список на заказ в формате txt"
           className="stash-hit inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-white/12 bg-white/5 px-3 text-sm font-medium sm:flex-none"
         >
           <Download className="size-4" aria-hidden />

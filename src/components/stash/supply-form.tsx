@@ -516,6 +516,7 @@ export function SupplyForm({
               type="button"
               disabled={reading !== null}
               onClick={() => cameraRef.current?.click()}
+              aria-label="Сфотографировать бланк поставки"
             >
               <Camera className="size-4" aria-hidden />
               {reading === "file" ? "Готовлю…" : "Фото"}
@@ -524,6 +525,7 @@ export function SupplyForm({
               type="button"
               disabled={reading !== null}
               onClick={() => fileRef.current?.click()}
+              aria-label="Выбрать файл бланка поставки"
             >
               <FileUp className="size-4" aria-hidden />
               {reading === "sheet" ? "Читаю…" : "Файл"}
