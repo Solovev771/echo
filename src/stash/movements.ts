@@ -125,12 +125,29 @@ export async function loadMovements(
   venueId: string,
   kinds: MovementKind[] | null,
   limit = 300,
+  userId?: string,
 ): Promise<MovementRow[]> {
+  const filters = [eq(movements.venueId, venueId)];
+  if (kinds) filters.push(inArray(movements.kind, kinds));
+  if (userId) filters.push(eq(movements.userId, userId));
   return db().query.movements.findMany({
-    where: kinds
-      ? and(eq(movements.venueId, venueId), inArray(movements.kind, kinds))
-      : eq(movements.venueId, venueId),
+    where: and(...filters),
     orderBy: [desc(movements.createdAt)],
     limit,
   });
+}
+
+export async function loadMovementPeople(venueId: string) {
+  const result = await raw().execute({
+    sql: `SELECT user_id AS user_id, user_name AS user_name, MAX(created_at) AS last_at
+          FROM movements
+          WHERE venue_id = ?
+          GROUP BY user_id, user_name
+          ORDER BY last_at DESC`,
+    args: [venueId],
+  });
+  return result.rows.map((row) => ({
+    id: String(row.user_id),
+    name: String(row.user_name),
+  }));
 }

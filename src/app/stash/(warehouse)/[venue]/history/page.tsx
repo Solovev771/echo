@@ -9,10 +9,12 @@ import {
   Truck,
   type LucideIcon,
 } from "lucide-react";
+import { eq } from "drizzle-orm";
 import Link from "next/link";
 import { requireVenueAccess } from "@/stash/access";
-import { loadMovements, type MovementRow } from "@/stash/movements";
-import type { MovementKind } from "@/stash/schema";
+import { db } from "@/stash/db";
+import { loadMovementPeople, loadMovements, type MovementRow } from "@/stash/movements";
+import { users, type MovementKind } from "@/stash/schema";
 import { formatGrams } from "@/stash/stock-level";
 
 const LIMIT = 300;
@@ -71,12 +73,17 @@ export default async function HistoryPage({
   searchParams,
 }: {
   params: Promise<{ venue: string }>;
-  searchParams: Promise<{ kind?: string }>;
+  searchParams: Promise<{ kind?: string; user?: string }>;
 }) {
-  const [{ venue: slug }, { kind }] = await Promise.all([params, searchParams]);
+  const [{ venue: slug }, { kind, user: userId }] = await Promise.all([params, searchParams]);
   const { venue } = await requireVenueAccess(slug);
   const filter = FILTERS.find((f) => f.key === kind) ?? FILTERS[0];
-  const rows = await loadMovements(venue.id, filter.kinds, LIMIT);
+  const [rows, people, person] = await Promise.all([
+    loadMovements(venue.id, filter.kinds, LIMIT, userId),
+    loadMovementPeople(venue.id),
+    userId ? db().query.users.findFirst({ where: eq(users.id, userId) }) : Promise.resolve(null),
+  ]);
+  const personName = person?.name ?? people.find((row) => row.id === userId)?.name ?? "";
 
   const now = new Date();
   const days: { key: string; rows: MovementRow[]; inSum: number; outSum: number }[] = [];
@@ -98,7 +105,9 @@ export default async function HistoryPage({
         <p className="text-[11px] tracking-[0.28em] text-[#f0a65a] uppercase">{venue.name}</p>
         <h1 className="mt-1 text-2xl font-semibold md:text-3xl">Журнал</h1>
         <p className="mt-1 text-sm text-[var(--aura-muted)]">
-          Кто, когда и сколько: приход, расход и пересчёты по этой точке. Время московское.
+          {personName
+            ? `Изменения ${personName} на этой точке. Время московское.`
+            : "Кто, когда и сколько: приход, расход и пересчёты по этой точке. Время московское."}
         </p>
       </header>
 
@@ -108,7 +117,7 @@ export default async function HistoryPage({
           return (
             <Link
               key={f.key}
-              href={f.key === "all" ? `/stash/${slug}/history` : `/stash/${slug}/history?kind=${f.key}`}
+              href={historyHref(slug, { kind: f.key, user: userId })}
               aria-current={active ? "page" : undefined}
               className={`flex h-10 shrink-0 items-center rounded-full px-4 text-sm transition md:h-9 ${
                 active
@@ -122,13 +131,47 @@ export default async function HistoryPage({
         })}
       </nav>
 
+      {people.length > 0 ? (
+        <nav className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0" aria-label="Кто менял">
+          <Link
+            href={historyHref(slug, { kind: filter.key })}
+            aria-current={userId ? undefined : "page"}
+            className={`flex h-10 shrink-0 items-center rounded-full px-4 text-sm transition md:h-9 ${
+              userId
+                ? "bg-white/5 text-[var(--aura-white)]/75 hover:bg-white/10"
+                : "bg-[var(--aura-amber)]/20 text-[#f0a65a] ring-1 ring-inset ring-[var(--aura-amber)]/40"
+            }`}
+          >
+            Все люди
+          </Link>
+          {people.map((personRow) => {
+            const active = personRow.id === userId;
+            return (
+              <Link
+                key={personRow.id}
+                href={historyHref(slug, { kind: filter.key, user: personRow.id })}
+                aria-current={active ? "page" : undefined}
+                className={`flex h-10 shrink-0 items-center rounded-full px-4 text-sm transition md:h-9 ${
+                  active
+                    ? "bg-[var(--aura-amber)]/20 text-[#f0a65a] ring-1 ring-inset ring-[var(--aura-amber)]/40"
+                    : "bg-white/5 text-[var(--aura-white)]/75 hover:bg-white/10"
+                }`}
+              >
+                {personRow.name}
+              </Link>
+            );
+          })}
+        </nav>
+      ) : null}
+
       {days.length === 0 ? (
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-white/10 bg-[#121110]/85 px-6 py-12 text-center">
           <History className="size-10 text-[var(--aura-muted)]" aria-hidden />
           <p className="font-semibold">Пока пусто</p>
           <p className="max-w-xs text-sm text-[var(--aura-muted)]">
-            Здесь появится каждое изменение остатков: кто списал, кто принял поставку, кто
-            пересчитал полку.
+            {personName
+              ? `${personName} ещё ничего не менял на этой точке.`
+              : "Здесь появится каждое изменение остатков: кто списал, кто принял поставку, кто пересчитал полку."}
           </p>
         </div>
       ) : (
@@ -161,6 +204,14 @@ export default async function HistoryPage({
       )}
     </div>
   );
+}
+
+function historyHref(slug: string, query: { kind?: string; user?: string }) {
+  const params = new URLSearchParams();
+  if (query.kind && query.kind !== "all") params.set("kind", query.kind);
+  if (query.user) params.set("user", query.user);
+  const search = params.toString();
+  return search ? `/stash/${slug}/history?${search}` : `/stash/${slug}/history`;
 }
 
 function MovementItem({ row, first, slug }: { row: MovementRow; first: boolean; slug: string }) {

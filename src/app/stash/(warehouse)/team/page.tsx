@@ -7,17 +7,27 @@ import { requireUser } from "@/stash/access";
 import { isEnvAdmin } from "@/stash/admins";
 import { db } from "@/stash/db";
 import { users } from "@/stash/schema";
+import { STAFF_PER_VENUE, staffCounts } from "@/stash/seats";
 import { shortVenueName } from "@/stash/stock-level";
+
+const joinedFmt = new Intl.DateTimeFormat("ru-RU", {
+  timeZone: "Europe/Moscow",
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+});
 
 export default async function TeamPage() {
   const user = await requireUser();
   if (!user) redirect("/stash/login");
   if (user.role !== "admin") redirect("/stash");
 
-  const [userRows, memberRows, venueRows] = await Promise.all([
+  const [userRows, memberRows, venueRows, counts] = await Promise.all([
     db().query.users.findMany({ orderBy: [asc(users.createdAt)] }),
     db().query.memberships.findMany(),
     db().query.venues.findMany(),
+    staffCounts(),
   ]);
 
   const members: TeamMember[] = userRows
@@ -29,6 +39,7 @@ export default async function TeamPage() {
       isSelf: u.id === user.id,
       protected: isEnvAdmin(u.email),
       venueIds: memberRows.filter((m) => m.userId === u.id).map((m) => m.venueId),
+      joined: joinedFmt.format(u.createdAt),
     }))
     .sort((a, b) => (a.role === b.role ? 0 : a.role === "admin" ? -1 : 1));
 
@@ -45,12 +56,19 @@ export default async function TeamPage() {
         <p className="text-[11px] tracking-[0.28em] text-[#f0a65a] uppercase">HookahPlace Aura</p>
         <h1 className="mt-1 text-2xl font-semibold md:text-3xl">Сотрудники</h1>
         <p className="mt-1 text-sm text-[var(--aura-muted)]">
-          Кто может входить в склад и какие точки видит. Администраторы видят всё.
+          На каждой точке три места помимо вашего входа. Люди регистрируются сами. Журнал точки
+          показывает, кто и когда менял остатки.
         </p>
       </header>
       <TeamManager
         members={members}
-        venues={venueRows.map((v) => ({ id: v.id, name: shortVenueName(v.name) }))}
+        venues={venueRows.map((v) => ({
+          id: v.id,
+          name: shortVenueName(v.name),
+          slug: v.slug,
+          taken: counts.get(v.id) ?? 0,
+          limit: STAFF_PER_VENUE,
+        }))}
       />
     </div>
   );

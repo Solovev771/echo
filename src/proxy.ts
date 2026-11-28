@@ -6,7 +6,11 @@ const COOKIE = "aura_stash_session";
 /** Logged-out warehouse URLs bounce before any database work, so the screen is never stuck on “AURA”. */
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  if (pathname === "/stash/login" || pathname.startsWith("/stash/icons/")) {
+  if (
+    pathname === "/stash/login" ||
+    pathname === "/stash/register" ||
+    pathname.startsWith("/stash/icons/")
+  ) {
     return NextResponse.next();
   }
   if (pathname === "/stash/manifest.webmanifest" || pathname === "/stash/pdf.worker.min.mjs") {

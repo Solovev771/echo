@@ -1,6 +1,7 @@
 "use client";
 
 import { KeyRound, MoreHorizontal, Pencil, Shield, Trash2, UserPlus } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import {
   AuraDialog,
@@ -30,9 +31,10 @@ export type TeamMember = {
   isSelf: boolean;
   protected: boolean;
   venueIds: string[];
+  joined: string;
 };
 
-type Venue = { id: string; name: string };
+type Venue = { id: string; name: string; slug: string; taken: number; limit: number };
 
 type DialogState =
   | { kind: "add" }
@@ -56,6 +58,17 @@ export function TeamManager({ members, venues }: { members: TeamMember[]; venues
 
   return (
     <>
+      <ul className="grid gap-2 sm:grid-cols-2">
+        {venues.map((venue) => (
+          <li key={venue.id} className="rounded-2xl border border-white/10 bg-[#121110]/85 px-4 py-3">
+            <p className="text-sm font-medium">{venue.name}</p>
+            <p className="mt-1 text-xs text-[var(--aura-muted)]">
+              {venue.taken} из {venue.limit}
+              {venue.taken >= venue.limit ? " · мест нет" : " · можно зарегистрироваться"}
+            </p>
+          </li>
+        ))}
+      </ul>
       <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#121110]/85">
         <div className="flex items-center justify-between gap-3 border-b border-white/8 px-4 py-3">
           <h2 className="font-semibold">
@@ -81,6 +94,7 @@ export function TeamManager({ members, venues }: { members: TeamMember[]; venues
                   {m.isSelf ? <span className="text-xs font-normal text-[var(--aura-muted)]">(вы)</span> : null}
                 </p>
                 <p className="truncate text-xs text-[var(--aura-muted)]">{m.email}</p>
+                <p className="truncate text-[11px] text-[var(--aura-muted)]">с {m.joined}</p>
                 <div className="mt-1.5 flex flex-wrap gap-1">
                   {m.role === "admin" ? (
                     <span className="inline-flex items-center gap-1 rounded-md bg-[var(--aura-amber)]/20 px-2 py-0.5 text-[11px] font-medium text-[#f0a65a]">
@@ -101,6 +115,15 @@ export function TeamManager({ members, venues }: { members: TeamMember[]; venues
                       </span>
                     ))
                   )}
+                  {(m.role === "admin" ? venues : venues.filter((v) => m.venueIds.includes(v.id))).map((v) => (
+                    <Link
+                      key={`${m.id}-${v.id}`}
+                      href={`/stash/${v.slug}/history?user=${m.id}`}
+                      className="rounded-md bg-white/8 px-2 py-0.5 text-[11px] text-[#f0a65a]"
+                    >
+                      Журнал · {v.name}
+                    </Link>
+                  ))}
                 </div>
               </div>
               <DropdownMenu>

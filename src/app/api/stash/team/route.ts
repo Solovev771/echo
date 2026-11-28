@@ -7,6 +7,7 @@ import { apiUser, jsonError, readBody } from "@/stash/api";
 import { db } from "@/stash/db";
 import { id } from "@/stash/ids";
 import { memberships, users } from "@/stash/schema";
+import { seatBlock } from "@/stash/seats";
 
 const nameSchema = z.string().trim().min(1).max(60);
 const passwordSchema = z.string().min(8).max(100);
@@ -52,6 +53,9 @@ export async function POST(request: Request) {
 
   const existing = await db().query.users.findFirst({ where: eq(users.email, email) });
   if (existing) return jsonError("Сотрудник с таким email уже есть", 409);
+  if (venueIds.length === 0) return jsonError("Отметьте хотя бы одну точку", 400);
+  const blocked = await seatBlock(venueIds);
+  if (blocked) return jsonError(blocked, 409);
 
   const userId = id("usr");
   await db()
@@ -90,6 +94,11 @@ export async function PATCH(request: Request) {
     await db().update(users).set(patch).where(eq(users.id, userId));
   }
   if (venueIds !== undefined && target.role !== "admin") {
+    const current = await db().query.memberships.findMany({ where: eq(memberships.userId, userId) });
+    const held = new Set(current.map((row) => row.venueId));
+    const added = venueIds.filter((venueId) => !held.has(venueId));
+    const blocked = await seatBlock(added, userId);
+    if (blocked) return jsonError(blocked, 409);
     await setVenues(userId, venueIds);
   }
 

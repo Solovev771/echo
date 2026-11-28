@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type CSSProperties } from "react";
 import { AuraPulse } from "@/components/stash/aura-pulse";
@@ -134,6 +135,11 @@ export default function StashLoginPage() {
         >
           {loading ? "Входим…" : "Войти"}
         </button>
+        <p style={{ margin: 0, textAlign: "center", fontSize: 14 }}>
+          <Link href="/stash/register" style={{ color: "#d4782a" }}>
+            Зарегистрироваться
+          </Link>
+        </p>
       </form>
     </div>
     </div>
