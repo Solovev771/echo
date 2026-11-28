@@ -8,11 +8,6 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["tesseract.js"],
   experimental: {
     agentUpgrade: "security",
-    // Soft client cache so bouncing brands / sections feels light; stock mutations still router.refresh().
-    staleTimes: {
-      dynamic: 20,
-      static: 180,
-    },
   },
   turbopack: {
     rules: {

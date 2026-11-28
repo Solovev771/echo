@@ -10,7 +10,7 @@ import { SEED_BRANDS, SEED_VENUES } from "./seed-brands";
 let ready: Promise<void> | null = null;
 
 /** Bump when the tables or the seed change. A matching value skips the migration round trips. */
-const SCHEMA_VERSION = "10";
+const SCHEMA_VERSION = "11";
 
 async function schemaIsCurrent() {
   try {
@@ -363,8 +363,10 @@ export async function ensureStash() {
         // Warm path: one meta read. Do not re-scan memberships on every cold start.
         if (await schemaIsCurrent()) return;
         await migrate();
-        await seed();
+        // Mark current BEFORE seed so parallel cold starts do not all re-migrate
+        // and pile onto Turso while Королёв shelf inserts are still running.
         await writeSchemaVersion();
+        await seed();
       } catch (err) {
         ready = null;
         throw err;

@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { AuraDialog } from "@/components/stash/kit";
 import { shortVenueName } from "@/stash/stock-level";
 
@@ -66,20 +66,10 @@ export function StashShell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const router = useRouter();
   const venueSlug = currentVenueSlug(pathname, venues);
   const venue = venues.find((v) => v.slug === venueSlug) ?? null;
   const logout = useLogout();
   const [moreOpen, setMoreOpen] = useState(false);
-
-  // Warm the sections people tap most so the next screen is already half-ready.
-  useEffect(() => {
-    if (!venue) return;
-    const base = `/stash/${venue.slug}`;
-    for (const path of [base, `${base}/low`, `${base}/history`, `${base}/supplies`]) {
-      router.prefetch(path);
-    }
-  }, [venue, router]);
 
   const sections = venue
     ? [

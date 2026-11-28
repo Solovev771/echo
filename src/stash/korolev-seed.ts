@@ -16,6 +16,13 @@ export async function seedKorolevShelf() {
   const venue = await database.query.venues.findFirst({ where: eq(venues.slug, "strekalova") });
   if (!venue) return;
 
+  // Already filled once — do not re-upsert hundreds of stock rows on every schema bump.
+  const already = await raw().execute({
+    sql: "SELECT 1 AS ok FROM stock WHERE venue_id = ? LIMIT 1",
+    args: [venue.id],
+  });
+  if (already.rows.length > 0) return;
+
   let brandRows = await database.query.brands.findMany();
   const brandByName = new Map(brandRows.map((brand) => [fold(brand.name), brand]));
   let sortOrder = brandRows.reduce((max, brand) => Math.max(max, brand.sortOrder), 0);
