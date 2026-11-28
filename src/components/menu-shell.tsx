@@ -1,8 +1,22 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { classicSections, specialMixes, type Mix } from "@/data/mixes";
+import {
+  chefMixes,
+  classicSections,
+  specialMixes,
+  type ChefMix,
+  type Mix,
+} from "@/data/mixes";
 import { cn } from "@/lib/utils";
+
+type Tab = "menu" | "special" | "chefs";
+
+const TABS: { id: Tab; label: string; eyebrow: string; title: string }[] = [
+  { id: "menu", label: "Меню", eyebrow: "Зал", title: "Меню" },
+  { id: "special", label: "Special", eyebrow: "Авторская линейка", title: "Special" },
+  { id: "chefs", label: "ChefsMix", eyebrow: "Огонь · Вода · Земля · Воздух", title: "ChefsMix" },
+];
 
 function MixCard({ mix, index }: { mix: Mix; index: number }) {
   const notes = mix.notes.map((n) => n.name).join(", ");
@@ -56,9 +70,55 @@ function ClassicCard({
   );
 }
 
+function ChefCard({ mix, index }: { mix: ChefMix; index: number }) {
+  return (
+    <article
+      className="menu-item-row"
+      style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}
+    >
+      <p className="font-[family-name:var(--font-body)] text-[10px] uppercase tracking-[0.28em] text-[#f0a65a]">
+        {mix.element}
+      </p>
+      <h3 className="mt-1.5 font-[family-name:var(--font-display)] text-[1.7rem] font-semibold uppercase tracking-[0.08em] text-[var(--aura-white)] sm:text-[1.9rem]">
+        {mix.name}
+      </h3>
+      <p className="mt-2 font-[family-name:var(--font-story)] text-[0.95rem] italic text-[var(--aura-white)]/85">
+        {mix.keys}
+      </p>
+      <p className="mt-3 font-[family-name:var(--font-story)] text-[0.92rem] italic leading-relaxed text-[var(--aura-muted)]">
+        {mix.story}
+      </p>
+      <div className="mt-4 overflow-hidden rounded-xl border border-white/10 bg-black/25">
+        <div className="grid grid-cols-[1fr_1fr_auto] gap-2 border-b border-white/8 px-3 py-2 text-[10px] uppercase tracking-[0.16em] text-[var(--aura-muted)]">
+          <span>Техн.</span>
+          <span>Гостю</span>
+          <span className="text-right">%</span>
+        </div>
+        <ul>
+          {mix.recipe.map((part, i) => (
+            <li
+              key={`${mix.id}-${part.tech}`}
+              className={`grid grid-cols-[1fr_1fr_auto] gap-2 px-3 py-2.5 text-sm ${
+                i > 0 ? "border-t border-white/6" : ""
+              } ${i % 2 === 1 ? "bg-white/[0.03]" : ""}`}
+            >
+              <span className="text-[var(--aura-white)]/80">{part.tech}</span>
+              <span className="text-[var(--aura-white)]">{part.guest}</span>
+              <span className="min-w-10 text-right font-semibold tabular-nums text-[#f0a65a]">
+                {part.percent}%
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </article>
+  );
+}
+
 export function MenuShell() {
-  const [tab, setTab] = useState<"menu" | "special">("special");
+  const [tab, setTab] = useState<Tab>("chefs");
   const [shelf, setShelf] = useState<Mix[]>([]);
+  const current = TABS.find((item) => item.id === tab) ?? TABS[2];
 
   useEffect(() => {
     const controller = new AbortController();
@@ -133,41 +193,38 @@ export function MenuShell() {
         <div className="mb-10 flex flex-wrap items-end justify-between gap-4 rise-in">
           <div>
             <p className="font-[family-name:var(--font-body)] text-[10px] uppercase tracking-[0.28em] text-[var(--aura-muted)]">
-              {tab === "special" ? "Авторская линейка" : "Зал"}
+              {current.eyebrow}
             </p>
             <h2 className="mt-2 font-[family-name:var(--font-display)] text-2xl font-medium tracking-tight text-[var(--aura-white)] sm:text-3xl">
-              {tab === "special" ? "Special" : "Меню"}
+              {current.title}
             </h2>
           </div>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => setTab("menu")}
-              className={cn(
-                "inline-flex min-h-11 items-center rounded-full border px-4 font-[family-name:var(--font-body)] text-[11px] uppercase tracking-[0.14em] transition-colors sm:tracking-[0.16em]",
-                tab === "menu"
-                  ? "border-[var(--aura-white)] bg-[var(--aura-white)] text-black"
-                  : "border-[var(--aura-white)]/35 text-[var(--aura-white)]/70 hover:border-[var(--aura-white)]/70",
-              )}
-            >
-              Меню
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab("special")}
-              className={cn(
-                "inline-flex min-h-11 items-center rounded-full border px-4 font-[family-name:var(--font-body)] text-[11px] uppercase tracking-[0.14em] transition-colors sm:tracking-[0.16em]",
-                tab === "special"
-                  ? "border-[var(--aura-white)] bg-[var(--aura-white)] text-black"
-                  : "border-[var(--aura-white)]/35 text-[var(--aura-white)]/70 hover:border-[var(--aura-white)]/70",
-              )}
-            >
-              Special
-            </button>
+          <div className="flex flex-wrap gap-2">
+            {TABS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={cn(
+                  "inline-flex min-h-11 items-center rounded-full border px-4 font-[family-name:var(--font-body)] text-[11px] uppercase tracking-[0.14em] transition-colors sm:tracking-[0.16em]",
+                  tab === item.id
+                    ? "border-[var(--aura-white)] bg-[var(--aura-white)] text-black"
+                    : "border-[var(--aura-white)]/35 text-[var(--aura-white)]/70 hover:border-[var(--aura-white)]/70",
+                )}
+              >
+                {item.label}
+              </button>
+            ))}
           </div>
         </div>
 
-        {tab === "special" ? (
+        {tab === "chefs" ? (
+          <div className="grid gap-x-14 gap-y-12 md:grid-cols-2">
+            {chefMixes.map((mix, index) => (
+              <ChefCard key={mix.id} mix={mix} index={index} />
+            ))}
+          </div>
+        ) : tab === "special" ? (
           <div className="grid gap-x-14 gap-y-10 md:grid-cols-2">
             {shown.map((mix, index) => (
               <MixCard key={mix.id} mix={mix} index={index} />
