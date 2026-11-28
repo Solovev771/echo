@@ -1,13 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import {
-  chefMixes,
-  classicSections,
-  specialMixes,
-  type ChefMix,
-  type Mix,
-} from "@/data/mixes";
+import { chefMixes, type ChefMix } from "@/data/chef-mixes";
+import { classicSections, specialMixes, type Mix } from "@/data/mixes";
 import { cn } from "@/lib/utils";
 
 type Tab = "menu" | "special" | "chefs";

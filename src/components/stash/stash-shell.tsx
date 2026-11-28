@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   Blend,
   ChevronRight,
+  Flame,
   History,
   LogOut,
   MapPin,
@@ -37,7 +38,7 @@ function currentVenueSlug(pathname: string, venues: ShellVenue[]) {
   return venues.find((v) => v.slug === segment)?.slug ?? null;
 }
 
-const VENUE_SUBPAGES = ["low", "history", "supplies", "mixes"];
+const VENUE_SUBPAGES = ["low", "history", "supplies", "mixes", "chefs"];
 
 /** "/low", "/history" or "/supplies" for venue sections (including nested supply pages), else "". */
 function venueSubpage(pathname: string) {
@@ -95,6 +96,14 @@ export function StashShell({
           short: "Миксы",
           icon: Blend,
           active: venueSubpage(pathname) === "/mixes",
+          badge: 0,
+        },
+        {
+          href: `/stash/${venue.slug}/chefs`,
+          label: "ChefsMix",
+          short: "Chefs",
+          icon: Flame,
+          active: venueSubpage(pathname) === "/chefs",
           badge: 0,
         },
         {
@@ -248,7 +257,12 @@ export function StashShell({
           >
             <div className="grid grid-cols-4">
               {sections
-                .filter((item) => !item.href.endsWith("/supplies") && !item.href.endsWith("/mixes"))
+                .filter(
+                  (item) =>
+                    !item.href.endsWith("/supplies") &&
+                    !item.href.endsWith("/mixes") &&
+                    !item.href.endsWith("/chefs"),
+                )
                 .map((item) => (
                   <BottomTab key={item.href} {...item} label={item.short} />
                 ))}
@@ -257,14 +271,19 @@ export function StashShell({
                 onClick={() => setMoreOpen(true)}
                 aria-haspopup="dialog"
                 className={`relative flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium transition active:bg-white/5 ${
-                  venueSubpage(pathname) === "/supplies" || venueSubpage(pathname) === "/mixes" || moreOpen
+                  venueSubpage(pathname) === "/supplies" ||
+                  venueSubpage(pathname) === "/mixes" ||
+                  venueSubpage(pathname) === "/chefs" ||
+                  moreOpen
                     ? "text-[#f0a65a]"
                     : "text-[var(--aura-muted)]"
                 }`}
               >
                 <Menu className="size-5" aria-hidden />
                 Ещё
-                {venueSubpage(pathname) === "/supplies" || venueSubpage(pathname) === "/mixes" ? (
+                {venueSubpage(pathname) === "/supplies" ||
+                venueSubpage(pathname) === "/mixes" ||
+                venueSubpage(pathname) === "/chefs" ? (
                   <span className="absolute top-0 h-0.5 w-10 rounded-full bg-[var(--aura-glow)]" aria-hidden />
                 ) : null}
               </button>
@@ -290,6 +309,12 @@ export function StashShell({
               <ul className="overflow-hidden rounded-xl border border-white/10">
                 <SheetLink href={`/stash/${venue.slug}/supplies`} icon={Truck} label="Поставки" hint="Все приёмки табака" />
                 <SheetLink href={`/stash/${venue.slug}/mixes`} icon={Blend} label="Миксы" hint="Чаша из того, что на точке" />
+                <SheetLink
+                  href={`/stash/${venue.slug}/chefs`}
+                  icon={Flame}
+                  label="ChefsMix"
+                  hint="Огонь · Вода · Земля · Воздух"
+                />
                 <SheetLink href="/stash" icon={MapPin} label="Все точки" hint="Сводка по точкам" />
                 {user.role === "admin" ? (
                   <SheetLink href="/stash/team" icon={Users} label="Сотрудники" hint="Доступы и пароли" />
