@@ -24,6 +24,7 @@ export function useStockAdjust(venueSlug: string) {
         setError(data.error || "Не удалось изменить остаток");
         return;
       }
+      // Kick refresh without holding the stepper locked on the RSC round-trip.
       router.refresh();
     } catch {
       setError("Нет связи с сервером");

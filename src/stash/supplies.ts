@@ -341,7 +341,7 @@ function flavorWrite(line: ResolvedLine) {
 export type SupplyRow = typeof supplies.$inferSelect;
 export type SupplyLineRow = typeof supplyLines.$inferSelect;
 
-export async function listSupplies(venueId: string, limit = 200): Promise<SupplyRow[]> {
+export async function listSupplies(venueId: string, limit = 60): Promise<SupplyRow[]> {
   return db().query.supplies.findMany({
     where: eq(supplies.venueId, venueId),
     orderBy: [desc(supplies.createdAt)],

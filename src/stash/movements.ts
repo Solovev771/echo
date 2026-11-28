@@ -17,9 +17,15 @@ export type MovementInput = {
   note?: string | null;
 };
 
+const brandNameCache = new Map<string, string>();
+
 async function brandNameFor(brandId: string) {
+  const hit = brandNameCache.get(brandId);
+  if (hit !== undefined) return hit;
   const brand = await db().query.brands.findFirst({ where: eq(brands.id, brandId) });
-  return brand?.name ?? "";
+  const name = brand?.name ?? "";
+  brandNameCache.set(brandId, name);
+  return name;
 }
 
 export async function recordMovement(input: MovementInput) {

@@ -11,9 +11,14 @@ import {
   PrimaryButton,
   SecondaryButton,
 } from "@/components/stash/kit";
+import dynamic from "next/dynamic";
 import { PackPicker } from "@/components/stash/flavor-actions";
-import { InvoiceReview } from "@/components/stash/invoice-review";
 import { filesToJpegs } from "@/components/stash/sheet-files";
+
+const InvoiceReview = dynamic(
+  () => import("@/components/stash/invoice-review").then((m) => m.InvoiceReview),
+  { ssr: false },
+);
 import { positions } from "@/stash/format";
 import type { ParsedRow } from "@/stash/invoice";
 import {
