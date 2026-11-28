@@ -10,7 +10,11 @@ export function useStockAdjust(venueSlug: string) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
 
-  async function adjust(flavorId: string, delta: number) {
+  async function adjust(
+    flavorId: string,
+    delta: number,
+    onGrams?: (grams: number) => void,
+  ): Promise<boolean> {
     setBusy(flavorId);
     setError("");
     try {
@@ -19,15 +23,17 @@ export function useStockAdjust(venueSlug: string) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ venueSlug, flavorId, deltaGrams: delta }),
       });
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      const data = (await res.json().catch(() => ({}))) as { error?: string; grams?: number };
       if (!res.ok) {
         setError(data.error || "Не удалось изменить остаток");
-        return;
+        return false;
       }
-      // Kick refresh without holding the stepper locked on the RSC round-trip.
+      if (typeof data.grams === "number") onGrams?.(data.grams);
       router.refresh();
+      return true;
     } catch {
       setError("Нет связи с сервером");
+      return false;
     } finally {
       setBusy(null);
     }

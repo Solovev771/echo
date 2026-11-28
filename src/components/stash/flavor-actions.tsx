@@ -8,7 +8,7 @@ import {
   Pencil,
   Trash2,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   AuraDialog,
   DangerButton,
@@ -377,8 +377,13 @@ export function FlavorControls({
   lowGrams?: number;
 }) {
   const { adjust, busy, error } = useStockAdjust(venueSlug);
+  const [grams, setGrams] = useState(flavor.grams);
   const [dialog, setDialog] = useState<OpenDialog>(null);
   const [dialogKey, setDialogKey] = useState(0);
+
+  useEffect(() => {
+    setGrams(flavor.grams);
+  }, [flavor.grams]);
 
   function open(next: Exclude<OpenDialog, null>) {
     setDialogKey((k) => k + 1);
@@ -387,6 +392,13 @@ export function FlavorControls({
   const close = (o: boolean) => {
     if (!o) setDialog(null);
   };
+
+  async function step(delta: number) {
+    const previous = grams;
+    setGrams(Math.max(0, previous + delta));
+    const ok = await adjust(flavor.id, delta, setGrams);
+    if (!ok) setGrams(previous);
+  }
 
   return (
     <>
@@ -397,13 +409,13 @@ export function FlavorControls({
         aria-label={`Изменить остаток: ${flavor.name}`}
         title="Приход, расход или инвентаризация"
       >
-        <StockBadge grams={flavor.grams} lowGrams={lowGrams} />
+        <StockBadge grams={grams} lowGrams={lowGrams} />
       </button>
       <div className="flex shrink-0 items-center gap-1.5">
         <StockStepper
           disabled={busy === flavor.id}
           packGrams={flavor.packGrams}
-          onAdjust={(d) => adjust(flavor.id, d)}
+          onAdjust={step}
         />
         <DropdownMenu>
           <DropdownMenuTrigger
@@ -454,15 +466,15 @@ export function FlavorControls({
           open
           onOpenChange={close}
           venueSlug={venueSlug}
-          flavor={flavor}
+          flavor={{ ...flavor, grams }}
           initialMode={dialog.mode}
         />
       ) : null}
       {dialog?.kind === "rename" ? (
-        <RenameDialog key={dialogKey} open onOpenChange={close} venueSlug={venueSlug} flavor={flavor} />
+        <RenameDialog key={dialogKey} open onOpenChange={close} venueSlug={venueSlug} flavor={{ ...flavor, grams }} />
       ) : null}
       {dialog?.kind === "delete" ? (
-        <DeleteDialog key={dialogKey} open onOpenChange={close} venueSlug={venueSlug} flavor={flavor} />
+        <DeleteDialog key={dialogKey} open onOpenChange={close} venueSlug={venueSlug} flavor={{ ...flavor, grams }} />
       ) : null}
     </>
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { StockBadge, StockStepper, useStockAdjust } from "@/components/stash/stock-controls";
 import type { RunningLowRow } from "@/stash/stock-summary";
 
@@ -28,9 +28,15 @@ export function RunningLowList({
 }) {
   const { adjust, busy } = useStockAdjust(venueSlug);
   const [shown, setShown] = useState(PAGE);
+  const [local, setLocal] = useState(rows);
+
+  useEffect(() => {
+    setLocal(rows);
+  }, [rows]);
+
   const groups = useMemo(() => {
     const out: BrandGroup[] = [];
-    for (const row of rows.slice(0, shown)) {
+    for (const row of local.slice(0, shown)) {
       const last = out[out.length - 1];
       if (!last || last.brandId !== row.brandId) {
         out.push({ brandId: row.brandId, brandName: row.brandName, rows: [row] });
@@ -39,14 +45,31 @@ export function RunningLowList({
       }
     }
     return out;
-  }, [rows, shown]);
-  const hasMore = shown < rows.length;
+  }, [local, shown]);
+  const hasMore = shown < local.length;
+
+  async function step(row: RunningLowRow, delta: number) {
+    const previous = row.grams;
+    setLocal((list) =>
+      list.map((r) =>
+        r.flavorId === row.flavorId ? { ...r, grams: Math.max(0, r.grams + delta) } : r,
+      ),
+    );
+    const ok = await adjust(row.flavorId, delta, (grams) => {
+      setLocal((list) => list.map((r) => (r.flavorId === row.flavorId ? { ...r, grams } : r)));
+    });
+    if (!ok) {
+      setLocal((list) =>
+        list.map((r) => (r.flavorId === row.flavorId ? { ...r, grams: previous } : r)),
+      );
+    }
+  }
 
   return (
     <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#121110]/85">
       <div className="flex items-baseline justify-between gap-3 border-b border-white/8 px-4 py-3">
         <h2 className="font-semibold">
-          {title} <span className="text-sm font-normal text-[var(--aura-muted)]">{rows.length}</span>
+          {title} <span className="text-sm font-normal text-[var(--aura-muted)]">{local.length}</span>
         </h2>
         <p className="text-xs text-[var(--aura-muted)]">{hint}</p>
       </div>
@@ -80,7 +103,7 @@ export function RunningLowList({
                   <StockStepper
                     disabled={busy === row.flavorId}
                     packGrams={row.packGrams}
-                    onAdjust={(delta) => adjust(row.flavorId, delta)}
+                    onAdjust={(delta) => step(row, delta)}
                   />
                 </li>
               ))}
@@ -95,7 +118,7 @@ export function RunningLowList({
             onClick={() => setShown((n) => n + PAGE)}
             className="stash-hit w-full rounded-xl border border-white/12 bg-white/5 py-2.5 text-sm"
           >
-            Ещё {Math.min(PAGE, rows.length - shown)} из {rows.length - shown}
+            Ещё {Math.min(PAGE, local.length - shown)} из {local.length - shown}
           </button>
         </div>
       ) : null}
