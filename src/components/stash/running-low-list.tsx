@@ -52,7 +52,7 @@ export function RunningLowList({
             <div className="flex items-center justify-between gap-2 bg-white/[0.03] px-4 py-2">
               <Link
                 href={`/stash/${venueSlug}/${group.brandId}`}
-                className="truncate text-[11px] font-semibold tracking-[0.12em] text-[#f0a65a] uppercase"
+                className="stash-hit -mx-1 truncate rounded-md border border-transparent px-1 text-[11px] font-semibold tracking-[0.12em] text-[#f0a65a] uppercase"
               >
                 {group.brandName}
               </Link>
@@ -62,7 +62,7 @@ export function RunningLowList({
               {group.rows.map((row) => (
                 <li
                   key={row.flavorId}
-                  className="flex items-center gap-2 border-t border-white/5 px-4 py-2"
+                  className="stash-row flex items-center gap-2 border-t border-white/5 px-4 py-2"
                 >
                   <span className="min-w-0 flex-1">
                     <span className="line-clamp-2 text-sm font-medium break-words">{row.flavorName}</span>

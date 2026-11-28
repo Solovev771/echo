@@ -37,7 +37,7 @@ export default async function StashHomePage() {
               <Link
                 key={venue.id}
                 href={`/stash/${venue.slug}`}
-                className="group rounded-2xl border border-white/10 bg-[#141210]/80 p-4 transition hover:border-[var(--aura-amber)]/45 active:scale-[0.99] md:p-5"
+                className="stash-hit group rounded-2xl border border-white/10 bg-[#141210]/80 p-4 md:p-5"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -78,7 +78,7 @@ export default async function StashHomePage() {
           {user.role === "admin" ? (
             <Link
               href="/stash/team"
-              className="group flex items-center gap-3 border-b border-white/6 px-4 py-3.5 transition hover:bg-white/[0.03]"
+              className="stash-row group flex items-center gap-3 border-b border-white/6 px-4 py-3.5"
             >
               <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white/8">
                 <Users className="size-4.5" aria-hidden />

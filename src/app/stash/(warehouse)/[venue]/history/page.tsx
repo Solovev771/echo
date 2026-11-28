@@ -119,10 +119,10 @@ export default async function HistoryPage({
               key={f.key}
               href={historyHref(slug, { kind: f.key, user: userId })}
               aria-current={active ? "page" : undefined}
-              className={`flex h-10 shrink-0 items-center rounded-full px-4 text-sm transition md:h-9 ${
+              className={`stash-hit flex h-10 shrink-0 items-center rounded-full border border-transparent px-4 text-sm md:h-9 ${
                 active
                   ? "bg-[var(--aura-amber)]/20 text-[#f0a65a] ring-1 ring-inset ring-[var(--aura-amber)]/40"
-                  : "bg-white/5 text-[var(--aura-white)]/75 hover:bg-white/10"
+                  : "bg-white/5 text-[var(--aura-white)]/75"
               }`}
             >
               {f.label}
@@ -136,9 +136,9 @@ export default async function HistoryPage({
           <Link
             href={historyHref(slug, { kind: filter.key })}
             aria-current={userId ? undefined : "page"}
-            className={`flex h-10 shrink-0 items-center rounded-full px-4 text-sm transition md:h-9 ${
+            className={`stash-hit flex h-10 shrink-0 items-center rounded-full border border-transparent px-4 text-sm md:h-9 ${
               userId
-                ? "bg-white/5 text-[var(--aura-white)]/75 hover:bg-white/10"
+                ? "bg-white/5 text-[var(--aura-white)]/75"
                 : "bg-[var(--aura-amber)]/20 text-[#f0a65a] ring-1 ring-inset ring-[var(--aura-amber)]/40"
             }`}
           >
@@ -151,10 +151,10 @@ export default async function HistoryPage({
                 key={personRow.id}
                 href={historyHref(slug, { kind: filter.key, user: personRow.id })}
                 aria-current={active ? "page" : undefined}
-                className={`flex h-10 shrink-0 items-center rounded-full px-4 text-sm transition md:h-9 ${
+                className={`stash-hit flex h-10 shrink-0 items-center rounded-full border border-transparent px-4 text-sm md:h-9 ${
                   active
                     ? "bg-[var(--aura-amber)]/20 text-[#f0a65a] ring-1 ring-inset ring-[var(--aura-amber)]/40"
-                    : "bg-white/5 text-[var(--aura-white)]/75 hover:bg-white/10"
+                    : "bg-white/5 text-[var(--aura-white)]/75"
                 }`}
               >
                 {personRow.name}

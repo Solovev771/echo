@@ -78,8 +78,8 @@ export function BrandTable({ venueSlug, rows }: { venueSlug: string; rows: Brand
                     <button
                       type="button"
                       onClick={() => toggleSort(col.key)}
-                      className={`inline-flex items-center gap-1 uppercase transition hover:text-[var(--aura-white)] ${
-                        active ? "text-[#f0a65a]" : ""
+                      className={`stash-hit inline-flex items-center gap-1 rounded-md border border-transparent px-1.5 py-1 uppercase ${
+                        active ? "text-[#f0a65a]" : "text-[var(--aura-muted)]"
                       }`}
                     >
                       {col.label}
@@ -101,27 +101,34 @@ export function BrandTable({ venueSlug, rows }: { venueSlug: string; rows: Brand
             {visible.map((row) => {
               const href = `/stash/${venueSlug}/${row.id}`;
               return (
-                <tr
-                  key={row.id}
-                  className="group border-t border-white/6 transition hover:bg-[var(--aura-amber)]/[0.06]"
-                >
+                <tr key={row.id} className="stash-row border-t border-white/6">
                   <td className="px-4 py-3">
-                    <Link href={href} className="font-semibold hover:text-[#f0a65a]">
+                    <Link href={href} className="block font-semibold text-[var(--aura-white)] hover:text-[#f0a65a]">
                       {row.name}
                     </Link>
                   </td>
                   <td className="px-4 py-3 text-center tabular-nums text-[var(--aura-white)]/80">
-                    {row.flavorCount || "—"}
+                    <Link href={href} className="block">
+                      {row.flavorCount || "—"}
+                    </Link>
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums">
-                    {row.flavorCount ? formatGrams(row.totalGrams) : "—"}
+                    <Link href={href} className="block">
+                      {row.flavorCount ? formatGrams(row.totalGrams) : "—"}
+                    </Link>
                   </td>
                   <td className="px-4 py-3 text-center">
-                    <AttentionBadge count={row.attention} />
+                    <Link href={href} className="inline-flex justify-center">
+                      <AttentionBadge count={row.attention} />
+                    </Link>
                   </td>
                   <td className="pr-4 text-right">
-                    <Link href={href} aria-label={`Открыть ${row.name}`}>
-                      <ChevronRight className="ml-auto size-4 text-[var(--aura-muted)] transition group-hover:text-[#f0a65a]" />
+                    <Link
+                      href={href}
+                      aria-label={`Открыть ${row.name}`}
+                      className="inline-flex rounded-md p-1 text-[var(--aura-muted)] hover:text-[#f0a65a]"
+                    >
+                      <ChevronRight className="size-4" />
                     </Link>
                   </td>
                 </tr>
@@ -136,7 +143,7 @@ export function BrandTable({ venueSlug, rows }: { venueSlug: string; rows: Brand
           <li key={row.id} className={i > 0 ? "border-t border-white/6" : undefined}>
             <Link
               href={`/stash/${venueSlug}/${row.id}`}
-              className="flex min-h-14 items-center gap-3 px-4 py-3 active:bg-white/5"
+              className="stash-row flex min-h-14 items-center gap-3 px-4 py-3"
             >
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold">{row.name}</span>
@@ -199,13 +206,13 @@ export function SearchInput({
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         enterKeyHint="search"
-        className="h-11 w-full rounded-xl border border-white/12 bg-black/40 pr-9 pl-9 text-base outline-none placeholder:text-[var(--aura-muted)]/70 focus:border-[var(--aura-amber)] md:h-10 md:text-sm [&::-webkit-search-cancel-button]:hidden"
+        className="h-11 w-full rounded-xl border border-white/12 bg-black/40 pr-9 pl-9 text-base outline-none placeholder:text-[var(--aura-muted)]/70 focus:border-[var(--aura-amber)] focus:ring-2 focus:ring-[#f0a65a]/35 md:h-10 md:text-sm [&::-webkit-search-cancel-button]:hidden"
       />
       {value ? (
         <button
           type="button"
           onClick={() => onChange("")}
-          className="absolute top-1/2 right-2 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-[var(--aura-muted)] hover:text-[var(--aura-white)]"
+          className="stash-hit absolute top-1/2 right-2 flex size-7 -translate-y-1/2 items-center justify-center rounded-md border border-transparent text-[var(--aura-muted)]"
           aria-label="Очистить поиск"
         >
           <X className="size-4" aria-hidden />

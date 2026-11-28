@@ -67,7 +67,7 @@ export function PrimaryButton({
   return (
     <button
       {...props}
-      className={`flex h-11 items-center justify-center gap-1.5 rounded-xl bg-[var(--aura-glow)] px-4 text-sm font-semibold text-black transition hover:brightness-110 active:scale-[0.98] disabled:opacity-50 md:h-10 ${className}`}
+      className={`stash-hit flex h-11 items-center justify-center gap-1.5 rounded-xl border border-transparent bg-[var(--aura-glow)] px-4 text-sm font-semibold text-black hover:brightness-110 disabled:opacity-50 md:h-10 ${className}`}
     />
   );
 }
@@ -79,7 +79,7 @@ export function SecondaryButton({
   return (
     <button
       {...props}
-      className={`flex h-11 items-center justify-center gap-1.5 rounded-xl border border-white/12 bg-white/5 px-4 text-sm transition hover:bg-white/10 active:scale-[0.98] disabled:opacity-50 md:h-10 ${className}`}
+      className={`stash-hit flex h-11 items-center justify-center gap-1.5 rounded-xl border border-white/12 bg-white/5 px-4 text-sm disabled:opacity-50 md:h-10 ${className}`}
     />
   );
 }
@@ -91,7 +91,7 @@ export function DangerButton({
   return (
     <button
       {...props}
-      className={`flex h-11 items-center justify-center gap-1.5 rounded-xl bg-red-500/15 px-4 text-sm font-semibold text-red-300 ring-1 ring-inset ring-red-400/30 transition hover:bg-red-500/25 active:scale-[0.98] disabled:opacity-50 md:h-10 ${className}`}
+      className={`stash-hit flex h-11 items-center justify-center gap-1.5 rounded-xl border border-red-400/25 bg-red-500/15 px-4 text-sm font-semibold text-red-300 ring-1 ring-inset ring-red-400/30 disabled:opacity-50 md:h-10 ${className}`}
     />
   );
 }
@@ -103,7 +103,7 @@ export function ErrorText({ children }: { children: React.ReactNode }) {
 
 export const menuContentClass = "min-w-48 rounded-xl border border-white/10 bg-[#171513] p-1 ring-0";
 export const menuItemClass =
-  "min-h-10 gap-2.5 rounded-lg px-2.5 text-sm text-[var(--aura-white)] focus:bg-white/8 focus:text-[var(--aura-white)] md:min-h-9";
+  "stash-hit min-h-10 gap-2.5 rounded-lg border border-transparent px-2.5 text-sm text-[var(--aura-white)] focus:bg-white/8 focus:text-[var(--aura-white)] md:min-h-9";
 export const menuDangerClass = `${menuItemClass} text-red-300 focus:bg-red-500/15 focus:text-red-300`;
 
 /** JSON request that refreshes server data on success. */

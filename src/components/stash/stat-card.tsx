@@ -50,10 +50,7 @@ export function StatCard({
 
   if (href) {
     return (
-      <Link
-        href={href}
-        className={`${className} transition hover:border-[var(--aura-amber)]/45 hover:bg-[#1a1611]`}
-      >
+      <Link href={href} className={`stash-hit ${className}`}>
         {body}
       </Link>
     );

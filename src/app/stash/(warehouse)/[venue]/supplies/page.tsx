@@ -48,7 +48,7 @@ export default async function SuppliesPage({
               <li key={s.id} className={i > 0 ? "border-t border-white/6" : ""}>
                 <Link
                   href={`/stash/${slug}/supplies/${s.id}`}
-                  className="group flex items-center gap-3 px-4 py-3.5 transition hover:bg-white/[0.03]"
+                  className="stash-row group flex items-center gap-3 px-4 py-3.5"
                 >
                   <span
                     className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${

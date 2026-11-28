@@ -123,7 +123,7 @@ function BrandArrow({
       href={href}
       aria-label={label}
       title={label}
-      className={`${base} transition hover:border-[var(--aura-amber)]/45 hover:text-[#f0a65a] active:scale-95`}
+      className={`stash-hit ${base}`}
     >
       {children}
     </Link>

@@ -164,7 +164,7 @@ function StockDialog({
                 key={q}
                 type="button"
                 onClick={() => setAmount(String(q))}
-                className="h-10 min-w-14 flex-1 rounded-lg border border-white/12 bg-white/5 px-2 text-sm tabular-nums transition hover:bg-white/10 active:scale-95 md:h-9"
+                className="stash-hit h-10 min-w-14 flex-1 rounded-lg border border-white/12 bg-white/5 px-2 text-sm tabular-nums md:h-9"
               >
                 {q} г
               </button>
@@ -302,10 +302,10 @@ export function PackPicker({ value, onChange }: { value: number; onChange: (gram
             key={grams}
             type="button"
             onClick={() => onChange(grams)}
-            className={`h-10 rounded-lg border text-sm tabular-nums transition active:scale-95 ${
+            className={`stash-hit h-10 rounded-lg border text-sm tabular-nums ${
               value === grams
                 ? "border-[var(--aura-amber)]/60 bg-[var(--aura-amber)]/20 text-[#f0a65a]"
-                : "border-white/12 bg-white/5 hover:bg-white/10"
+                : "border-white/12 bg-white/5"
             }`}
           >
             {grams}
@@ -393,7 +393,7 @@ export function FlavorControls({
       <button
         type="button"
         onClick={() => open({ kind: "stock", mode: "in" })}
-        className="shrink-0 rounded-md transition hover:brightness-125 active:scale-95 md:justify-self-center"
+        className="stash-hit shrink-0 rounded-md border border-transparent md:justify-self-center"
         aria-label={`Изменить остаток: ${flavor.name}`}
         title="Приход, расход или инвентаризация"
       >
@@ -407,7 +407,7 @@ export function FlavorControls({
         />
         <DropdownMenu>
           <DropdownMenuTrigger
-            className="flex size-10 items-center justify-center rounded-lg text-[var(--aura-muted)] transition hover:bg-white/8 hover:text-[var(--aura-white)] data-[popup-open]:bg-white/10 md:size-8"
+            className="stash-hit flex size-10 items-center justify-center rounded-lg border border-transparent text-[var(--aura-muted)] data-[popup-open]:bg-white/10 md:size-8"
             aria-label={`Действия: ${flavor.name}`}
           >
             <MoreHorizontal className="size-4.5" aria-hidden />

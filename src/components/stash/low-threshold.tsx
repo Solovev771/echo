@@ -59,10 +59,10 @@ export function LowThresholdSwitch({
               aria-checked={active}
               disabled={busy}
               onClick={() => choose(grams)}
-              className={`h-11 rounded-xl border text-sm font-semibold tabular-nums transition active:scale-[0.98] disabled:opacity-60 ${
+              className={`stash-hit h-11 rounded-xl border text-sm font-semibold tabular-nums disabled:opacity-60 ${
                 active
                   ? "border-[var(--aura-amber)]/60 bg-[var(--aura-amber)]/20 text-[#f0a65a]"
-                  : "border-white/12 bg-white/5 hover:bg-white/10"
+                  : "border-white/12 bg-white/5"
               }`}
             >
               {grams} г

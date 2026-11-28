@@ -216,7 +216,7 @@ export function StashShell({
             <button
               type="button"
               onClick={logout}
-              className="flex size-10 items-center justify-center rounded-lg text-[var(--aura-muted)] active:bg-white/10"
+              className="stash-hit flex size-10 items-center justify-center rounded-lg border border-transparent text-[var(--aura-muted)]"
               aria-label="Выйти"
             >
               <LogOut className="size-4.5" aria-hidden />
@@ -233,10 +233,10 @@ export function StashShell({
                     href={`/stash/${v.slug}${suffix}`}
                     role="tab"
                     aria-selected={active}
-                    className={`flex-1 rounded-lg px-3 py-2 text-center text-sm font-medium transition ${
+                    className={`stash-hit flex-1 rounded-lg border border-transparent px-3 py-2 text-center text-sm font-medium ${
                       active
                         ? "bg-[var(--aura-glow)] text-black"
-                        : "bg-white/5 text-[var(--aura-white)]/75 active:bg-white/10"
+                        : "bg-white/5 text-[var(--aura-white)]/75"
                     }`}
                   >
                     {shortVenueName(v.name)}
@@ -271,7 +271,7 @@ export function StashShell({
                 type="button"
                 onClick={() => setMoreOpen(true)}
                 aria-haspopup="dialog"
-                className={`relative flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium transition active:bg-white/5 ${
+                className={`stash-hit relative flex h-16 flex-col items-center justify-center gap-1 rounded-lg border border-transparent text-[11px] font-medium ${
                   venueSubpage(pathname) === "/supplies" ||
                   venueSubpage(pathname) === "/mixes" ||
                   venueSubpage(pathname) === "/chefs" ||
@@ -302,7 +302,7 @@ export function StashShell({
             >
               <Link
                 href={`/stash/${venue.slug}/supplies/new`}
-                className="flex h-12 items-center justify-center gap-2 rounded-xl bg-[var(--aura-glow)] text-base font-semibold text-black active:scale-[0.98]"
+                className="stash-hit flex h-12 items-center justify-center gap-2 rounded-xl border border-transparent bg-[var(--aura-glow)] text-base font-semibold text-black hover:brightness-110"
               >
                 <Plus className="size-5" aria-hidden />
                 Новая поставка
@@ -330,7 +330,7 @@ export function StashShell({
                   <button
                     type="button"
                     onClick={logout}
-                    className="flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left text-sm text-[var(--aura-muted)] active:bg-white/5"
+                    className="stash-hit flex min-h-12 w-full items-center gap-3 rounded-lg border border-transparent px-3 py-2 text-left text-sm text-[var(--aura-muted)]"
                   >
                     <LogOut className="size-4.5" aria-hidden />
                     Выйти ({user.name})
@@ -358,7 +358,7 @@ function SheetLink({
 }) {
   return (
     <li className="border-t border-white/6 first:border-t-0">
-      <Link href={href} className="flex min-h-14 items-center gap-3 px-3 py-2 active:bg-white/5">
+      <Link href={href} className="stash-hit flex min-h-14 items-center gap-3 rounded-lg border border-transparent px-3 py-2">
         <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white/8">
           <Icon className="size-4.5" aria-hidden />
         </span>
@@ -410,10 +410,10 @@ function SideLink({ href, label, icon: Icon, active, badge }: NavItem) {
       <Link
         href={href}
         aria-current={active ? "page" : undefined}
-        className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition ${
+        className={`stash-hit flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm ${
           active
-            ? "border border-[var(--aura-amber)]/35 bg-[var(--aura-amber)]/12 text-[var(--aura-white)]"
-            : "border border-transparent text-[var(--aura-white)]/75 hover:bg-white/5 hover:text-[var(--aura-white)]"
+            ? "border border-[var(--aura-amber)]/45 bg-[var(--aura-amber)]/16 text-[var(--aura-white)] shadow-[inset_0_0_0_1px_rgba(240,166,90,0.25)]"
+            : "border border-transparent text-[var(--aura-white)]/75"
         }`}
       >
         <Icon
@@ -432,7 +432,7 @@ function BottomTab({ href, label, icon: Icon, active, badge }: NavItem) {
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`relative flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium transition active:bg-white/5 ${
+      className={`stash-hit relative flex h-16 flex-col items-center justify-center gap-1 rounded-lg border border-transparent text-[11px] font-medium ${
         active ? "text-[#f0a65a]" : "text-[var(--aura-muted)]"
       }`}
     >

@@ -208,10 +208,10 @@ export function BrandPanel({
                     setFilter(f.key);
                     setPage(0);
                   }}
-                  className={`flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-sm transition md:flex-none ${
+                  className={`stash-hit flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-transparent px-3 text-sm md:flex-none ${
                     active
-                      ? "bg-[var(--aura-amber)]/20 text-[#f0a65a] ring-1 ring-inset ring-[var(--aura-amber)]/40"
-                      : "bg-white/5 text-[var(--aura-white)]/75 hover:bg-white/10"
+                      ? "border-[var(--aura-amber)]/35 bg-[var(--aura-amber)]/20 text-[#f0a65a] ring-1 ring-inset ring-[var(--aura-amber)]/40"
+                      : "bg-white/5 text-[var(--aura-white)]/75"
                   }`}
                 >
                   {f.label}
@@ -234,10 +234,10 @@ export function BrandPanel({
                     setLineFilter(line);
                     setPage(0);
                   }}
-                  className={`h-9 shrink-0 rounded-lg px-3 text-sm transition ${
+                  className={`stash-hit h-9 shrink-0 rounded-lg border border-transparent px-3 text-sm ${
                     active
                       ? "bg-white/12 text-[var(--aura-white)]"
-                      : "text-[var(--aura-muted)] hover:bg-white/5"
+                      : "text-[var(--aura-muted)]"
                   }`}
                 >
                   {line === "all" ? "Все линейки" : line}
@@ -264,7 +264,7 @@ export function BrandPanel({
               {visibleFlavors.map((flavor) => (
                 <li
                   key={flavor.id}
-                  className="flex items-center gap-2 border-t border-white/6 px-4 py-2.5 transition hover:bg-white/[0.03] md:grid md:grid-cols-[minmax(0,1fr)_6rem_auto] md:gap-4"
+                  className="stash-row flex items-center gap-2 border-t border-white/6 px-4 py-2.5 md:grid md:grid-cols-[minmax(0,1fr)_6rem_auto] md:gap-4"
                 >
                   <span className="min-w-0 flex-1">
                     {flavor.lineName ? (

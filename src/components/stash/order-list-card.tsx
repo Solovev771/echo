@@ -74,7 +74,7 @@ export function OrderListCard({
           type="button"
           onClick={copyAll}
           disabled={busy || total === 0}
-          className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--aura-glow)] px-3 text-sm font-semibold text-black active:scale-[0.98] disabled:opacity-50 sm:flex-none"
+          className="stash-hit inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-transparent bg-[var(--aura-glow)] px-3 text-sm font-semibold text-black hover:brightness-110 disabled:opacity-50 sm:flex-none"
         >
           {busy ? (
             <Loader2 className="size-4 animate-spin" aria-hidden />
@@ -88,7 +88,7 @@ export function OrderListCard({
         <a
           href={`/api/stash/order-list?venue=${encodeURIComponent(venueSlug)}`}
           download
-          className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-white/12 bg-white/5 px-3 text-sm font-medium transition hover:bg-white/10 active:scale-[0.98] sm:flex-none"
+          className="stash-hit inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-white/12 bg-white/5 px-3 text-sm font-medium sm:flex-none"
         >
           <Download className="size-4" aria-hidden />
           Скачать .txt
@@ -98,7 +98,7 @@ export function OrderListCard({
             type="button"
             onClick={showPreview}
             disabled={busy}
-            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/12 bg-transparent px-3 text-sm text-[var(--aura-muted)] transition hover:bg-white/5 disabled:opacity-50 sm:w-auto"
+            className="stash-hit inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/12 bg-transparent px-3 text-sm text-[var(--aura-muted)] disabled:opacity-50 sm:w-auto"
           >
             Показать текст
           </button>
