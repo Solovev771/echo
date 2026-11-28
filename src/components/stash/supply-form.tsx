@@ -453,7 +453,7 @@ export function SupplyForm({
       });
       const data = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
       if (!res.ok || !data.id) {
-        setError(data.error || "Не получилось провести поставку");
+        setError(data.error || "Не получилось отправить поставку");
         setConfirmOpen(false);
         return;
       }
@@ -481,7 +481,7 @@ export function SupplyForm({
             <h2 className="text-[11px] tracking-[0.2em] text-[var(--aura-muted)] uppercase">Бланк</h2>
             <p className="mt-1 text-sm text-[var(--aura-muted)]">
               Сфотографируйте таблицу или выберите PDF, JPG, PNG, HEIC. Можно несколько страниц, до
-              трёх. Сначала проверка. На склад — только после «Провести».
+              трёх. Сначала проверка бланка, потом отправка администратору.
             </p>
           </div>
           <input
@@ -933,8 +933,7 @@ export function SupplyForm({
             className="h-12 shrink-0 px-5 text-base md:h-11"
           >
             <PackageCheck className="size-5" aria-hidden />
-            Провести
-            <span className="hidden min-[380px]:inline">поставку</span>
+            На одобрение
           </PrimaryButton>
         </div>
       </div>
@@ -943,8 +942,8 @@ export function SupplyForm({
         <AuraDialog
           open
           onOpenChange={(o) => !busy && setConfirmOpen(o)}
-          title="Провести поставку?"
-          description={`Остатки на точке «${shortVenueName(venueName)}» увеличатся сразу. Отменить потом можно только расходом.`}
+          title="Отправить на одобрение?"
+          description={`Поставка на точку «${shortVenueName(venueName)}» уйдёт администратору. На склад она попадёт только после его одобрения.`}
         >
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-2 text-center">
@@ -979,7 +978,7 @@ export function SupplyForm({
               </SecondaryButton>
               <PrimaryButton type="button" disabled={busy} onClick={submit}>
                 <Check className="size-4" aria-hidden />
-                {busy ? "Провожу…" : "Провести"}
+                {busy ? "Отправляю…" : "Отправить"}
               </PrimaryButton>
             </div>
           </div>

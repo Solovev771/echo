@@ -113,6 +113,9 @@ export const movements = sqliteTable("movements", {
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
 });
 
+export const SUPPLY_STATUSES = ["pending", "approved"] as const;
+export type SupplyStatus = (typeof SUPPLY_STATUSES)[number];
+
 export const supplies = sqliteTable("supplies", {
   id: text("id").primaryKey(),
   venueId: text("venue_id").notNull(),
@@ -120,9 +123,14 @@ export const supplies = sqliteTable("supplies", {
   note: text("note"),
   userId: text("user_id").notNull(),
   userName: text("user_name").notNull(),
+  /** pending waits for the admin; approved is already on the shelf. */
+  status: text("status", { enum: SUPPLY_STATUSES }).notNull().default("pending"),
   totalGrams: integer("total_grams").notNull(),
   lineCount: integer("line_count").notNull(),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  approvedAt: integer("approved_at", { mode: "timestamp_ms" }),
+  approvedById: text("approved_by_id"),
+  approvedByName: text("approved_by_name"),
 });
 
 /** Name snapshots, no foreign keys: a supply stays readable after flavors are renamed or deleted. */

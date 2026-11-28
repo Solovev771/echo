@@ -140,9 +140,8 @@ async function resolveLines(lines: SupplyLineInput[]): Promise<ResolvedLine[]> {
 }
 
 /**
- * Posts a whole delivery in ONE write transaction: the supply, its lines, any new
- * flavors, stock increments and journal rows either all land or none do, and
- * concurrent stock changes can't interleave with it.
+ * Saves a delivery for admin review. Flavors may be created so the document is
+ * complete, but stock and the journal stay untouched until approveSupply.
  */
 export async function postSupply({
   venueId,
@@ -161,125 +160,182 @@ export async function postSupply({
   const supplyId = id("sup");
   const now = Date.now();
   const supplierName = supplier?.trim() || null;
-  const movementNote = supplierName ? `Поставка: ${supplierName}` : "Поставка";
   const totalGrams = resolved.reduce((sum, l) => sum + l.grams, 0);
 
   const statements: InStatement[] = [
     {
-      sql: `INSERT INTO supplies (id, venue_id, supplier, note, user_id, user_name, total_grams, line_count, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      args: [supplyId, venueId, supplierName, note?.trim() || null, user.id, user.name, totalGrams, resolved.length, now],
+      sql: `INSERT INTO supplies (
+              id, venue_id, supplier, note, user_id, user_name, status,
+              total_grams, line_count, created_at, approved_at, approved_by_id, approved_by_name
+            ) VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, NULL, NULL, NULL)`,
+      args: [
+        supplyId,
+        venueId,
+        supplierName,
+        note?.trim() || null,
+        user.id,
+        user.name,
+        totalGrams,
+        resolved.length,
+        now,
+      ],
     },
   ];
 
   for (const line of resolved) {
-    // New flavors are referenced by (brand, name) so a flavor created concurrently
-    // under the same name is reused instead of failing the whole supply.
-    let flavorExpr = "?";
-    let flavorArgs: Array<string | number> = [line.flavorId ?? ""];
-    if (line.flavorId && line.priceKopecks != null) {
-      statements.push({
-        sql: `UPDATE flavors SET price_kopecks = ? WHERE id = ?`,
-        args: [line.priceKopecks, line.flavorId],
-      });
-    }
-    if (!line.flavorId && line.lineName) {
-      const lineId = id("ln");
-      statements.push(
-        {
-          sql: `INSERT INTO lines (id, brand_id, name, sort_order) VALUES (?, ?, ?, 0)
-                ON CONFLICT(brand_id, name) DO NOTHING`,
-          args: [lineId, line.brandId, line.lineName],
-        },
-        {
-          sql: `INSERT INTO flavors (id, brand_id, line_id, name, pack_grams, price_kopecks)
-                SELECT ?, ?, id, ?, ?, ? FROM lines WHERE brand_id = ? AND name = ?
-                ON CONFLICT(brand_id, line_id, name, pack_grams) DO UPDATE SET
-                  price_kopecks = COALESCE(excluded.price_kopecks, flavors.price_kopecks)`,
-          args: [
-            line.newId,
-            line.brandId,
-            line.flavorName,
-            line.packGrams,
-            line.priceKopecks,
-            line.brandId,
-            line.lineName,
-          ],
-        },
-      );
-      flavorExpr = `(SELECT f.id FROM flavors f
-                     JOIN lines l ON l.id = f.line_id
-                     WHERE f.brand_id = ? AND l.name = ? AND f.name = ? AND f.pack_grams = ?)`;
-      flavorArgs = [line.brandId, line.lineName, line.flavorName, line.packGrams];
-    } else if (!line.flavorId) {
-      statements.push({
-        sql: `INSERT INTO flavors (id, brand_id, line_id, name, pack_grams, price_kopecks)
-              VALUES (?, ?, '', ?, ?, ?)
-              ON CONFLICT(brand_id, line_id, name, pack_grams) DO UPDATE SET
-                price_kopecks = COALESCE(excluded.price_kopecks, flavors.price_kopecks)`,
-        args: [line.newId, line.brandId, line.flavorName, line.packGrams, line.priceKopecks],
-      });
-      flavorExpr = `(SELECT id FROM flavors WHERE brand_id = ? AND line_id = '' AND name = ? AND pack_grams = ?)`;
-      flavorArgs = [line.brandId, line.flavorName, line.packGrams];
-    }
+    const { flavorExpr, flavorArgs, extras } = flavorWrite(line);
+    statements.push(...extras, {
+      sql: `INSERT INTO supply_lines (
+              id, supply_id, flavor_id, flavor_name, brand_id, brand_name,
+              line_name, pack_grams, price_kopecks, packs, grams
+            ) VALUES (?, ?, ${flavorExpr}, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      args: [
+        id("sl"),
+        supplyId,
+        ...flavorArgs,
+        line.flavorName,
+        line.brandId,
+        line.brandName,
+        line.lineName,
+        line.packGrams,
+        line.priceKopecks,
+        line.packs,
+        line.grams,
+      ],
+    });
+  }
 
+  await raw().batch(statements, "write");
+  return { id: supplyId, totalGrams, lineCount: resolved.length, status: "pending" as const };
+}
+
+/** Puts a pending delivery on the shelf. Only the admin should call this. */
+export async function approveSupply({
+  venueId,
+  supplyId,
+  admin,
+}: {
+  venueId: string;
+  supplyId: string;
+  admin: SessionUser;
+}) {
+  const found = await getSupply(venueId, supplyId);
+  if (!found) throw new SupplyError("Поставка не найдена", 404);
+  if (found.supply.status === "approved") throw new SupplyError("Эта поставка уже одобрена", 409);
+  if (found.supply.status !== "pending") throw new SupplyError("Эту поставку нельзя одобрить", 409);
+
+  const now = Date.now();
+  const supplierName = found.supply.supplier?.trim() || null;
+  const movementNote = supplierName
+    ? `Поставка: ${supplierName} · внёс ${found.supply.userName}`
+    : `Поставка · внёс ${found.supply.userName}`;
+
+  const statements: InStatement[] = [
+    {
+      sql: `UPDATE supplies
+            SET status = 'approved', approved_at = ?, approved_by_id = ?, approved_by_name = ?
+            WHERE id = ? AND venue_id = ? AND status = 'pending'`,
+      args: [now, admin.id, admin.name, supplyId, venueId],
+    },
+  ];
+
+  for (const line of found.lines) {
     const journalName = line.packGrams ? `${line.flavorName} · ${line.packGrams} г` : line.flavorName;
     statements.push(
       {
-        sql: `INSERT INTO supply_lines (
-                id, supply_id, flavor_id, flavor_name, brand_id, brand_name,
-                line_name, pack_grams, price_kopecks, packs, grams
-              ) VALUES (?, ?, ${flavorExpr}, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        args: [
-          id("sl"),
-          supplyId,
-          ...flavorArgs,
-          line.flavorName,
-          line.brandId,
-          line.brandName,
-          line.lineName,
-          line.packGrams,
-          line.priceKopecks,
-          line.packs,
-          line.grams,
-        ],
-      },
-      {
         sql: `INSERT INTO stock (id, venue_id, flavor_id, grams, updated_at)
-              VALUES (?, ?, ${flavorExpr}, 0, ?) ON CONFLICT(venue_id, flavor_id) DO NOTHING`,
-        args: [id("st"), venueId, ...flavorArgs, now],
+              VALUES (?, ?, ?, 0, ?) ON CONFLICT(venue_id, flavor_id) DO NOTHING`,
+        args: [id("st"), venueId, line.flavorId, now],
       },
       {
         sql: `INSERT INTO movements (id, venue_id, flavor_id, flavor_name, brand_id, brand_name,
                 user_id, user_name, kind, delta, grams_after, note, supply_id, created_at)
               SELECT ?, venue_id, flavor_id, ?, ?, ?, ?, ?, 'in', ?, grams + ?, ?, ?, ?
-              FROM stock WHERE venue_id = ? AND flavor_id = ${flavorExpr}`,
+              FROM stock WHERE venue_id = ? AND flavor_id = ?`,
         args: [
           id("mv"),
           journalName,
           line.brandId,
           line.brandName,
-          user.id,
-          user.name,
+          admin.id,
+          admin.name,
           line.grams,
           line.grams,
           movementNote,
           supplyId,
           now,
           venueId,
-          ...flavorArgs,
+          line.flavorId,
         ],
       },
       {
         sql: `UPDATE stock SET grams = grams + ?, updated_at = ?
-              WHERE venue_id = ? AND flavor_id = ${flavorExpr}`,
-        args: [line.grams, now, venueId, ...flavorArgs],
+              WHERE venue_id = ? AND flavor_id = ?`,
+        args: [line.grams, now, venueId, line.flavorId],
       },
     );
   }
 
   await raw().batch(statements, "write");
-  return { id: supplyId, totalGrams, lineCount: resolved.length };
+  const after = await db().query.supplies.findFirst({
+    where: and(eq(supplies.id, supplyId), eq(supplies.venueId, venueId)),
+  });
+  if (!after || after.status !== "approved") {
+    throw new SupplyError("Поставку уже одобрили или она исчезла", 409);
+  }
+  return { id: supplyId, status: "approved" as const };
+}
+
+function flavorWrite(line: ResolvedLine) {
+  let flavorExpr = "?";
+  let flavorArgs: Array<string | number> = [line.flavorId ?? ""];
+  const extras: InStatement[] = [];
+  if (line.flavorId && line.priceKopecks != null) {
+    extras.push({
+      sql: `UPDATE flavors SET price_kopecks = ? WHERE id = ?`,
+      args: [line.priceKopecks, line.flavorId],
+    });
+  }
+  if (!line.flavorId && line.lineName) {
+    const lineId = id("ln");
+    extras.push(
+      {
+        sql: `INSERT INTO lines (id, brand_id, name, sort_order) VALUES (?, ?, ?, 0)
+              ON CONFLICT(brand_id, name) DO NOTHING`,
+        args: [lineId, line.brandId, line.lineName],
+      },
+      {
+        sql: `INSERT INTO flavors (id, brand_id, line_id, name, pack_grams, price_kopecks)
+              SELECT ?, ?, id, ?, ?, ? FROM lines WHERE brand_id = ? AND name = ?
+              ON CONFLICT(brand_id, line_id, name, pack_grams) DO UPDATE SET
+                price_kopecks = COALESCE(excluded.price_kopecks, flavors.price_kopecks)`,
+        args: [
+          line.newId,
+          line.brandId,
+          line.flavorName,
+          line.packGrams,
+          line.priceKopecks,
+          line.brandId,
+          line.lineName,
+        ],
+      },
+    );
+    flavorExpr = `(SELECT f.id FROM flavors f
+                   JOIN lines l ON l.id = f.line_id
+                   WHERE f.brand_id = ? AND l.name = ? AND f.name = ? AND f.pack_grams = ?)`;
+    flavorArgs = [line.brandId, line.lineName, line.flavorName, line.packGrams];
+  } else if (!line.flavorId) {
+    extras.push({
+      sql: `INSERT INTO flavors (id, brand_id, line_id, name, pack_grams, price_kopecks)
+            VALUES (?, ?, '', ?, ?, ?)
+            ON CONFLICT(brand_id, line_id, name, pack_grams) DO UPDATE SET
+              price_kopecks = COALESCE(excluded.price_kopecks, flavors.price_kopecks)`,
+      args: [line.newId, line.brandId, line.flavorName, line.packGrams, line.priceKopecks],
+    });
+    flavorExpr = `(SELECT id FROM flavors WHERE brand_id = ? AND line_id = '' AND name = ? AND pack_grams = ?)`;
+    flavorArgs = [line.brandId, line.flavorName, line.packGrams];
+  }
+  return { flavorExpr, flavorArgs, extras };
 }
 
 export type SupplyRow = typeof supplies.$inferSelect;

@@ -1,4 +1,4 @@
-import { ChevronRight, PackagePlus, Plus, Truck } from "lucide-react";
+import { ChevronRight, Clock3, PackagePlus, Plus, Truck } from "lucide-react";
 import Link from "next/link";
 import { requireVenueAccess } from "@/stash/access";
 import { moscowDate, moscowTime, positions } from "@/stash/format";
@@ -13,6 +13,7 @@ export default async function SuppliesPage({
   const { venue: slug } = await params;
   const { venue } = await requireVenueAccess(slug);
   const rows = await listSupplies(venue.id);
+  const waiting = rows.filter((row) => row.status === "pending").length;
 
   return (
     <div className="max-w-3xl space-y-5 md:space-y-6">
@@ -23,8 +24,9 @@ export default async function SuppliesPage({
           <NewSupplyLink slug={slug} />
         </div>
         <p className="mt-1 text-sm text-[var(--aura-muted)]">
-          Приём табака от поставщика: всё, что пришло, вносится одним документом и сразу
-          прибавляется к остаткам.
+          Приём табака от поставщика. Документ сначала уходит на одобрение администратора, и только
+          после этого попадает на склад.
+          {waiting > 0 ? ` Ждут одобрения: ${waiting}.` : ""}
         </p>
       </header>
 
@@ -33,45 +35,63 @@ export default async function SuppliesPage({
           <Truck className="size-10 text-[var(--aura-muted)]" aria-hidden />
           <p className="font-semibold">Поставок пока не было</p>
           <p className="max-w-xs text-sm text-[var(--aura-muted)]">
-            Когда привезут табак, нажмите «Поставка», отметьте ароматы и граммы — остатки
-            обновятся автоматически.
+            Когда привезут табак, нажмите «Поставка», отметьте ароматы и граммы — администратор
+            одобрит, и остатки обновятся.
           </p>
           <NewSupplyLink slug={slug} className="mt-2" />
         </div>
       ) : (
         <ul className="overflow-hidden rounded-2xl border border-white/10 bg-[#121110]/85">
-          {rows.map((s, i) => (
-            <li key={s.id} className={i > 0 ? "border-t border-white/6" : ""}>
-              <Link
-                href={`/stash/${slug}/supplies/${s.id}`}
-                className="group flex items-center gap-3 px-4 py-3.5 transition hover:bg-white/[0.03]"
-              >
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-300">
-                  <PackagePlus className="size-4.5" aria-hidden />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">
-                    {s.supplier || "Без поставщика"}
+          {rows.map((s, i) => {
+            const pending = s.status === "pending";
+            return (
+              <li key={s.id} className={i > 0 ? "border-t border-white/6" : ""}>
+                <Link
+                  href={`/stash/${slug}/supplies/${s.id}`}
+                  className="group flex items-center gap-3 px-4 py-3.5 transition hover:bg-white/[0.03]"
+                >
+                  <span
+                    className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${
+                      pending
+                        ? "bg-[var(--aura-amber)]/15 text-[#f0a65a]"
+                        : "bg-emerald-500/15 text-emerald-300"
+                    }`}
+                  >
+                    {pending ? (
+                      <Clock3 className="size-4.5" aria-hidden />
+                    ) : (
+                      <PackagePlus className="size-4.5" aria-hidden />
+                    )}
                   </span>
-                  <span className="block truncate text-xs text-[var(--aura-muted)]">
-                    {moscowDate(s.createdAt)}, {moscowTime(s.createdAt)} · {s.userName}
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">
+                      {s.supplier || "Без поставщика"}
+                    </span>
+                    <span className="block truncate text-xs text-[var(--aura-muted)]">
+                      {moscowDate(s.createdAt)}, {moscowTime(s.createdAt)} · {s.userName}
+                      {pending ? " · ждёт одобрения" : ""}
+                    </span>
                   </span>
-                </span>
-                <span className="shrink-0 text-right">
-                  <span className="block text-sm font-semibold text-emerald-300 tabular-nums">
-                    +{formatGrams(s.totalGrams)}
+                  <span className="shrink-0 text-right">
+                    <span
+                      className={`block text-sm font-semibold tabular-nums ${
+                        pending ? "text-[#f0a65a]" : "text-emerald-300"
+                      }`}
+                    >
+                      +{formatGrams(s.totalGrams)}
+                    </span>
+                    <span className="block text-[11px] text-[var(--aura-muted)]">
+                      {positions(s.lineCount)}
+                    </span>
                   </span>
-                  <span className="block text-[11px] text-[var(--aura-muted)]">
-                    {positions(s.lineCount)}
-                  </span>
-                </span>
-                <ChevronRight
-                  className="size-4 shrink-0 text-[var(--aura-muted)] transition group-hover:text-[#f0a65a]"
-                  aria-hidden
-                />
-              </Link>
-            </li>
-          ))}
+                  <ChevronRight
+                    className="size-4 shrink-0 text-[var(--aura-muted)] transition group-hover:text-[#f0a65a]"
+                    aria-hidden
+                  />
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>

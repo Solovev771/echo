@@ -10,7 +10,7 @@ import { SEED_BRANDS, SEED_VENUES } from "./seed-brands";
 let ready: Promise<void> | null = null;
 
 /** Bump when the tables or the seed change. A matching value skips the migration round trips. */
-const SCHEMA_VERSION = "7";
+const SCHEMA_VERSION = "8";
 
 async function schemaIsCurrent() {
   try {
@@ -186,6 +186,11 @@ async function migrate() {
     ["venues", "low_grams", "INTEGER NOT NULL DEFAULT 50"],
     ["venues", "mix_auto", "INTEGER NOT NULL DEFAULT 0"],
     ["venues", "mix_publish", "INTEGER NOT NULL DEFAULT 0"],
+    // Old supplies already sat on the shelf, so they count as approved.
+    ["supplies", "status", "TEXT NOT NULL DEFAULT 'approved'"],
+    ["supplies", "approved_at", "INTEGER"],
+    ["supplies", "approved_by_id", "TEXT"],
+    ["supplies", "approved_by_name", "TEXT"],
   ]);
 
   await sql.execute(`CREATE TABLE IF NOT EXISTS mixes (

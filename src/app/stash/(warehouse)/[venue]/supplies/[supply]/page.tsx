@@ -1,7 +1,8 @@
-import { ArrowLeft, CheckCircle2, Package, Scale } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Clock3, Package, Scale } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { StatCard } from "@/components/stash/stat-card";
+import { SupplyApprove } from "@/components/stash/supply-approve";
 import { requireVenueAccess } from "@/stash/access";
 import { moscowDateTime } from "@/stash/format";
 import { formatPerGram, formatPrice } from "@/stash/packs";
@@ -16,10 +17,11 @@ export default async function SupplyPage({
   searchParams: Promise<{ done?: string }>;
 }) {
   const [{ venue: slug, supply: supplyId }, { done }] = await Promise.all([params, searchParams]);
-  const { venue } = await requireVenueAccess(slug);
+  const { user, venue } = await requireVenueAccess(slug);
   const found = await getSupply(venue.id, supplyId);
   if (!found) redirect(`/stash/${slug}/supplies`);
   const { supply, lines } = found;
+  const pending = supply.status === "pending";
 
   const byBrand = new Map<string, { name: string; lines: SupplyLineRow[]; grams: number }>();
   for (const line of lines) {
@@ -45,20 +47,50 @@ export default async function SupplyPage({
           {supply.supplier || "Поставка"}
         </h1>
         <p className="mt-1 text-sm text-[var(--aura-muted)]">
-          {moscowDateTime(supply.createdAt)} · принял(а) {supply.userName}
+          {moscowDateTime(supply.createdAt)} · внёс {supply.userName}
+          {supply.approvedByName ? ` · одобрил ${supply.approvedByName}` : ""}
         </p>
       </header>
 
-      {done ? (
+      {done && !pending ? (
         <p className="flex items-center gap-2 rounded-xl bg-emerald-500/12 px-4 py-3 text-sm text-emerald-300 ring-1 ring-inset ring-emerald-400/25">
           <CheckCircle2 className="size-4 shrink-0" aria-hidden />
-          Поставка проведена — остатки уже обновлены.
+          Поставка одобрена — остатки уже обновлены.
+        </p>
+      ) : null}
+
+      {done && pending ? (
+        <p className="flex items-center gap-2 rounded-xl bg-[var(--aura-amber)]/12 px-4 py-3 text-sm text-[#f0a65a] ring-1 ring-inset ring-[var(--aura-amber)]/30">
+          <Clock3 className="size-4 shrink-0" aria-hidden />
+          Отправлено администратору. На склад попадёт после одобрения.
+        </p>
+      ) : null}
+
+      {pending && user.role === "admin" ? (
+        <SupplyApprove
+          venueSlug={slug}
+          supplyId={supply.id}
+          totalGrams={supply.totalGrams}
+          lineCount={supply.lineCount}
+          submittedBy={supply.userName}
+        />
+      ) : null}
+
+      {pending && user.role !== "admin" ? (
+        <p className="flex items-center gap-2 rounded-xl bg-[var(--aura-amber)]/12 px-4 py-3 text-sm text-[#f0a65a] ring-1 ring-inset ring-[var(--aura-amber)]/30">
+          <Clock3 className="size-4 shrink-0" aria-hidden />
+          Ждёт одобрения администратора. Остатки ещё не менялись.
         </p>
       ) : null}
 
       <div className="grid grid-cols-2 gap-2.5 md:gap-3">
         <StatCard icon={Package} label="Позиций" value={String(supply.lineCount)} />
-        <StatCard icon={Scale} label="Всего" value={formatGrams(supply.totalGrams)} tone="green" />
+        <StatCard
+          icon={Scale}
+          label="Всего"
+          value={formatGrams(supply.totalGrams)}
+          tone={pending ? "amber" : "green"}
+        />
       </div>
 
       {supply.note ? (
@@ -101,7 +133,11 @@ export default async function SupplyPage({
                       </span>
                     ) : null}
                   </span>
-                  <span className="shrink-0 text-sm font-semibold text-emerald-300 tabular-nums">
+                  <span
+                    className={`shrink-0 text-sm font-semibold tabular-nums ${
+                      pending ? "text-[#f0a65a]" : "text-emerald-300"
+                    }`}
+                  >
                     +{formatGrams(line.grams)}
                   </span>
                 </li>

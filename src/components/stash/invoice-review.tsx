@@ -150,7 +150,7 @@ export function InvoiceReview({
           <h2 className="font-semibold">Проверка бланка</h2>
           <p className="mt-1 text-sm text-[var(--aura-muted)]">
             На склад ещё ничего не записано. Сверьте линейку, граммы, число пачек и цену одной
-            пачки. Рубль за грамм считается из этой цены. На склад строки попадут после «Провести».
+            пачки. Рубль за грамм считается из этой цены. На склад строки попадут после одобрения администратора.
           </p>
           <p className="mt-2 text-sm tabular-nums">
             {included.length} строк · {packTotal} пачек · {formatPrice(moneyKopecks)}

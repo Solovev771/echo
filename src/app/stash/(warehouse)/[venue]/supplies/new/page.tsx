@@ -36,8 +36,8 @@ export default async function NewSupplyPage({
         <p className="text-[11px] tracking-[0.28em] text-[#f0a65a] uppercase">{venue.name}</p>
         <h1 className="mt-1 text-2xl font-semibold md:text-3xl">Новая поставка</h1>
         <p className="mt-1 text-sm text-[var(--aura-muted)]">
-          Можно прочитать бланк или собрать список вручную. Позиции попадают на склад только после
-          «Провести».
+          Можно прочитать бланк или собрать список вручную. Сначала отправка на одобрение
+          администратора — на склад позиции попадут только после его кнопки.
         </p>
       </header>
 
