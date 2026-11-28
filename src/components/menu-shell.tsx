@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { chefMixes, type ChefMix } from "@/data/chef-mixes";
+import { chefAromas, chefMixes, type ChefMix } from "@/data/chef-mixes";
 import { classicSections, specialMixes, type Mix } from "@/data/mixes";
 import { cn } from "@/lib/utils";
 
@@ -214,10 +214,33 @@ export function MenuShell() {
         </div>
 
         {tab === "chefs" ? (
-          <div className="grid gap-x-14 gap-y-12 md:grid-cols-2">
-            {chefMixes.map((mix, index) => (
-              <ChefCard key={mix.id} mix={mix} index={index} />
-            ))}
+          <div className="space-y-14">
+            <div className="grid gap-x-14 gap-y-12 md:grid-cols-2">
+              {chefMixes.map((mix, index) => (
+                <ChefCard key={mix.id} mix={mix} index={index} />
+              ))}
+            </div>
+            <section className="rise-in max-w-3xl">
+              <p className="font-[family-name:var(--font-body)] text-[10px] uppercase tracking-[0.28em] text-[var(--aura-muted)]">
+                Расшифровка
+              </p>
+              <h3 className="mt-2 font-[family-name:var(--font-display)] text-xl font-medium tracking-tight text-[var(--aura-white)]">
+                Почему так назвали
+              </h3>
+              <ul className="mt-6 space-y-6">
+                {chefAromas.map((aroma) => (
+                  <li key={aroma.guest}>
+                    <p className="font-[family-name:var(--font-display)] text-base text-[var(--aura-white)]">
+                      «{aroma.guest}»{" "}
+                      <span className="text-[var(--aura-muted)]">— {aroma.tech.toLowerCase()}.</span>
+                    </p>
+                    <p className="mt-1.5 font-[family-name:var(--font-story)] text-[0.95rem] italic leading-relaxed text-[var(--aura-muted)]">
+                      {aroma.why}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </section>
           </div>
         ) : tab === "special" ? (
           <div className="grid gap-x-14 gap-y-10 md:grid-cols-2">
