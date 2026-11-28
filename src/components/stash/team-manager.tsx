@@ -223,7 +223,7 @@ function MemberDialog({
       description={
         editing
           ? member!.email
-          : "Сотрудник войдёт по этому email и паролю. Доступ — только к одной своей точке."
+          : "Выдаёте вход и одну точку. Медведково и Королёв друг друга не видят."
       }
     >
       <form onSubmit={submit} className="space-y-4">
@@ -266,7 +266,7 @@ function MemberDialog({
         ) : null}
         {showVenues ? (
           <fieldset className="space-y-1.5">
-            <legend className="text-xs text-[var(--aura-muted)]">Точка (только одна)</legend>
+            <legend className="text-xs text-[var(--aura-muted)]">Какую точку открыть</legend>
             <div className="grid grid-cols-2 gap-2">
               {venues.map((v) => {
                 const checked = venueIds[0] === v.id;
@@ -291,9 +291,6 @@ function MemberDialog({
                 );
               })}
             </div>
-            <p className="text-[11px] text-[var(--aura-muted)]">
-              Медведково (Широкая) и Королёв (Стрекалова) не пересекаются.
-            </p>
           </fieldset>
         ) : null}
         <ErrorText>{error}</ErrorText>
