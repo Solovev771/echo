@@ -16,7 +16,7 @@ export async function GET(request: Request) {
   const venue = await apiVenue(auth.user, venueSlug);
   if (!venue) return jsonError("Нет доступа", 403);
 
-  const list = await loadOrderList(venue.id);
+  const list = await loadOrderList(venue.id, venue.name);
   const text = formatOrderListText(list);
   const filename = orderListFileName(venueSlug);
 

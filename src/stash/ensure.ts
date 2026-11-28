@@ -10,7 +10,7 @@ import { SEED_BRANDS, SEED_VENUES } from "./seed-brands";
 let ready: Promise<void> | null = null;
 
 /** Bump when the tables or the seed change. A matching value skips the migration round trips. */
-const SCHEMA_VERSION = "9";
+const SCHEMA_VERSION = "10";
 
 async function schemaIsCurrent() {
   try {
@@ -173,6 +173,10 @@ async function migrate() {
   await sql.execute(
     "CREATE UNIQUE INDEX IF NOT EXISTS flavor_position ON flavors(brand_id, line_id, name, pack_grams)",
   );
+  // Cover brand / venue filters that the unique composites do not lead with.
+  await sql.execute("CREATE INDEX IF NOT EXISTS flavors_brand ON flavors(brand_id)");
+  await sql.execute("CREATE INDEX IF NOT EXISTS stock_venue ON stock(venue_id)");
+  await sql.execute("CREATE INDEX IF NOT EXISTS lines_brand ON lines(brand_id)");
 
   await ensureColumns(sql, [
     ["movements", "supply_id", "TEXT"],

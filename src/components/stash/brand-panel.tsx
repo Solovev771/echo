@@ -4,8 +4,7 @@ import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { SearchInput } from "@/components/stash/brand-table";
-import { FlavorControls } from "@/components/stash/flavor-actions";
-import { PackPicker } from "@/components/stash/flavor-actions";
+import { FlavorControls, PackPicker } from "@/components/stash/flavor-actions";
 import { formatPerGram, formatPrice, parsePriceKopecks } from "@/stash/packs";
 import { stockLevel, type StockLevel } from "@/stash/stock-level";
 
@@ -48,7 +47,7 @@ export function BrandPanel({
   const [pack, setPack] = useState(0);
   const [price, setPrice] = useState("");
   const [lineFilter, setLineFilter] = useState("all");
-  const [pageSize, setPageSize] = useState<(typeof PAGE_SIZES)[number]>(10);
+  const [pageSize, setPageSize] = useState<(typeof PAGE_SIZES)[number]>(5);
   const [page, setPage] = useState(0);
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState("");

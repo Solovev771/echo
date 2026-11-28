@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type { z } from "zod";
-import { canAccessVenue, getVenueBySlug, requireUser } from "./access";
+import { getVenueBySlug, requireUser } from "./access";
 import type { SessionUser } from "./auth";
 import { ensureStash } from "./ensure";
 
@@ -33,8 +33,7 @@ export async function apiUser(
   return { ok: true, user };
 }
 
-export async function apiVenue(user: SessionUser, slug: string) {
-  const venue = await getVenueBySlug(slug);
-  if (!venue || !(await canAccessVenue(user, venue.id))) return null;
-  return venue;
+export async function apiVenue(_user: SessionUser, slug: string) {
+  // getVenueBySlug already scopes to venues the signed-in user can see.
+  return getVenueBySlug(slug);
 }

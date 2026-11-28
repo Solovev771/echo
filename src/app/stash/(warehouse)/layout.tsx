@@ -4,8 +4,6 @@ import { StashBoot } from "@/components/stash/stash-boot";
 import { StashShell, type ShellVenue } from "@/components/stash/stash-shell";
 import { listVenuesForUser, requireUser } from "@/stash/access";
 import { ensureStash } from "@/stash/ensure";
-import { runAutonomousMixes } from "@/stash/mix-ai";
-import { attentionCounts } from "@/stash/stock-summary";
 
 export default function WarehouseLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -19,16 +17,19 @@ async function WarehouseFrame({ children }: { children: React.ReactNode }) {
   await ensureStash();
   const user = await requireUser();
   const venues = user ? await listVenuesForUser(user) : [];
-  const venueIds = venues.map((v) => v.id);
-  // Badge counts in parallel with painting path — already have venues.
-  const counts = venueIds.length > 0 ? await attentionCounts(venueIds) : new Map<string, number>();
-  if (venues.some((v) => v.mixAuto)) after(() => runAutonomousMixes());
+  // Skip attentionCounts here — that scan blocked every page. Counts live on home / low.
+  if (venues.some((v) => v.mixAuto)) {
+    after(async () => {
+      const { runAutonomousMixes } = await import("@/stash/mix-ai");
+      await runAutonomousMixes();
+    });
+  }
 
   const shellVenues: ShellVenue[] = venues.map((v) => ({
     slug: v.slug,
     name: v.name,
     address: v.address,
-    attentionCount: counts.get(v.id) ?? 0,
+    attentionCount: 0,
   }));
 
   if (!user || shellVenues.length === 0) {

@@ -4,7 +4,7 @@ import { LowThresholdSwitch } from "@/components/stash/low-threshold";
 import { OrderListCard } from "@/components/stash/order-list-card";
 import { RunningLowList } from "@/components/stash/running-low-list";
 import { requireVenueAccess } from "@/stash/access";
-import { loadOrderList } from "@/stash/order-list";
+import { loadOrderListStats } from "@/stash/order-list";
 import { isLowStockGrams, LOW_STOCK_GRAMS, stockLevel } from "@/stash/stock-level";
 import { loadRunningLow } from "@/stash/stock-summary";
 
@@ -16,7 +16,11 @@ export default async function RunningLowPage({
   const { venue: slug } = await params;
   const { venue } = await requireVenueAccess(slug);
   const lowGrams = isLowStockGrams(venue.lowGrams) ? venue.lowGrams : LOW_STOCK_GRAMS;
-  const [rows, orderList] = await Promise.all([loadRunningLow(venue.id), loadOrderList(venue.id)]);
+  // Stats only for the card; full order text loads on demand via API.
+  const [rows, orderStats] = await Promise.all([
+    loadRunningLow(venue.id),
+    loadOrderListStats(venue.id),
+  ]);
   const low = rows.filter((r) => stockLevel(r.grams, lowGrams) === "low");
   const out = rows.filter((r) => stockLevel(r.grams, lowGrams) === "out");
 
@@ -32,8 +36,8 @@ export default async function RunningLowPage({
 
       <OrderListCard
         venueSlug={venue.slug}
-        total={orderList.total}
-        brandCount={orderList.brands.length}
+        total={orderStats.total}
+        brandCount={orderStats.brandCount}
       />
 
       <LowThresholdSwitch venueSlug={venue.slug} value={lowGrams} />

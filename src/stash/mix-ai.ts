@@ -1,8 +1,8 @@
-import { and, desc, eq, gt } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { specialMixes } from "@/data/mixes";
-import { db } from "./db";
+import { db, raw } from "./db";
 import { id } from "./ids";
-import { mixes, stock, type MixSource, type MixStatus } from "./schema";
+import { mixes, type MixSource, type MixStatus } from "./schema";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -58,21 +58,25 @@ export function parseNoteNames(raw: string): string[] {
 }
 
 export async function shelfFlavors(venueId: string): Promise<ShelfFlavor[]> {
-  const [flavorRows, stockRows, brandRows] = await Promise.all([
-    db().query.flavors.findMany(),
-    db().query.stock.findMany({ where: and(eq(stock.venueId, venueId), gt(stock.grams, 0)) }),
-    db().query.brands.findMany(),
-  ]);
-  const brandName = new Map(brandRows.map((b) => [b.id, b.name]));
-  const grams = new Map(stockRows.map((s) => [s.flavorId, s.grams]));
+  const result = await raw().execute({
+    sql: `
+      SELECT f.name AS name, b.name AS brand, s.grams AS grams
+      FROM stock s
+      JOIN flavors f ON f.id = s.flavor_id
+      JOIN brands b ON b.id = f.brand_id
+      WHERE s.venue_id = ? AND s.grams > 0
+    `,
+    args: [venueId],
+  });
   const byName = new Map<string, ShelfFlavor>();
-  for (const flavor of flavorRows) {
-    const have = grams.get(flavor.id) ?? 0;
-    if (have <= 0) continue;
-    const key = flavor.name.trim().toLowerCase();
+  for (const row of result.rows) {
+    const name = String(row.name ?? "").trim();
+    if (!name) continue;
+    const have = Number(row.grams ?? 0);
+    const key = name.toLowerCase();
     const current = byName.get(key);
     if (!current || have > current.grams) {
-      byName.set(key, { name: flavor.name.trim(), brand: brandName.get(flavor.brandId) ?? "", grams: have });
+      byName.set(key, { name, brand: String(row.brand ?? ""), grams: have });
     }
   }
   return [...byName.values()].sort((a, b) => b.grams - a.grams || a.name.localeCompare(b.name, "ru"));

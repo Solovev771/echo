@@ -9,15 +9,13 @@ import {
   Truck,
   type LucideIcon,
 } from "lucide-react";
-import { eq } from "drizzle-orm";
 import Link from "next/link";
 import { requireVenueAccess } from "@/stash/access";
-import { db } from "@/stash/db";
 import { loadMovementPeople, loadMovements, type MovementRow } from "@/stash/movements";
-import { users, type MovementKind } from "@/stash/schema";
+import type { MovementKind } from "@/stash/schema";
 import { formatGrams } from "@/stash/stock-level";
 
-const LIMIT = 300;
+const LIMIT = 100;
 const TZ = "Europe/Moscow";
 
 const FILTERS: { key: string; label: string; kinds: MovementKind[] | null }[] = [
@@ -78,12 +76,11 @@ export default async function HistoryPage({
   const [{ venue: slug }, { kind, user: userId }] = await Promise.all([params, searchParams]);
   const { venue } = await requireVenueAccess(slug);
   const filter = FILTERS.find((f) => f.key === kind) ?? FILTERS[0];
-  const [rows, people, person] = await Promise.all([
+  const [rows, people] = await Promise.all([
     loadMovements(venue.id, filter.kinds, LIMIT, userId),
     loadMovementPeople(venue.id),
-    userId ? db().query.users.findFirst({ where: eq(users.id, userId) }) : Promise.resolve(null),
   ]);
-  const personName = person?.name ?? people.find((row) => row.id === userId)?.name ?? "";
+  const personName = people.find((row) => row.id === userId)?.name ?? "";
 
   const now = new Date();
   const days: { key: string; rows: MovementRow[]; inSum: number; outSum: number }[] = [];

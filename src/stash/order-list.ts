@@ -1,7 +1,5 @@
-import { eq } from "drizzle-orm";
 import { cache } from "react";
-import { db, raw } from "./db";
-import { venues } from "./schema";
+import { raw } from "./db";
 import { shortVenueName } from "./stock-level";
 
 /** Order list always uses 100 g: less than 100 or empty (0). Exactly 100 г тоже в заказ. */
@@ -21,25 +19,43 @@ const moscowDate = new Intl.DateTimeFormat("ru-RU", {
   minute: "2-digit",
 });
 
-/** Flavors on the shelf with grams ≤ 100, brand by brand — one SQL query. */
+/** Cheap counts for the low page card — no row payload. */
+export const loadOrderListStats = cache(async function loadOrderListStats(venueId: string) {
+  const result = await raw().execute({
+    sql: `
+      SELECT COUNT(*) AS total,
+        COUNT(DISTINCT f.brand_id) AS brand_count
+      FROM stock s
+      JOIN flavors f ON f.id = s.flavor_id
+      WHERE s.venue_id = ?
+        AND s.grams <= ?
+    `,
+    args: [venueId, ORDER_LIST_MAX_GRAMS],
+  });
+  const row = result.rows[0];
+  return {
+    total: Number(row?.total ?? 0),
+    brandCount: Number(row?.brand_count ?? 0),
+  };
+});
+
+/** Full text list — used by download/copy API, not by the page HTML. */
 export const loadOrderList = cache(async function loadOrderList(
   venueId: string,
+  venueName?: string,
 ): Promise<{ venueName: string; brands: OrderListBrand[]; total: number }> {
-  const [venue, result] = await Promise.all([
-    db().query.venues.findFirst({ where: eq(venues.id, venueId) }),
-    raw().execute({
-      sql: `
-        SELECT b.name AS brand_name, f.name AS flavor_name, s.grams AS grams
-        FROM stock s
-        JOIN flavors f ON f.id = s.flavor_id
-        JOIN brands b ON b.id = f.brand_id
-        WHERE s.venue_id = ?
-          AND s.grams <= ?
-        ORDER BY b.sort_order, b.name, s.grams, f.name
-      `,
-      args: [venueId, ORDER_LIST_MAX_GRAMS],
-    }),
-  ]);
+  const result = await raw().execute({
+    sql: `
+      SELECT b.name AS brand_name, f.name AS flavor_name, s.grams AS grams
+      FROM stock s
+      JOIN flavors f ON f.id = s.flavor_id
+      JOIN brands b ON b.id = f.brand_id
+      WHERE s.venue_id = ?
+        AND s.grams <= ?
+      ORDER BY b.sort_order, b.name, s.grams, f.name
+    `,
+    args: [venueId, ORDER_LIST_MAX_GRAMS],
+  });
 
   const grouped: OrderListBrand[] = [];
   for (const row of result.rows) {
@@ -54,7 +70,7 @@ export const loadOrderList = cache(async function loadOrderList(
   }
 
   return {
-    venueName: venue ? shortVenueName(venue.name) : "Точка",
+    venueName: venueName ? shortVenueName(venueName) : "Точка",
     brands: grouped,
     total: result.rows.length,
   };

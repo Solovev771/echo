@@ -5,7 +5,7 @@ import { BrandTable, type BrandRow } from "@/components/stash/brand-table";
 import { StatCard } from "@/components/stash/stat-card";
 import { requireVenueAccess } from "@/stash/access";
 import { raw } from "@/stash/db";
-import { formatGrams, isLowStockGrams, LOW_STOCK_GRAMS, loadVenueBrandStock } from "@/stash/stock-summary";
+import { formatGrams, isLowStockGrams, LOW_STOCK_GRAMS } from "@/stash/stock-summary";
 
 export default async function VenueBrandsPage({
   params,
@@ -16,30 +16,56 @@ export default async function VenueBrandsPage({
   const { user, venue } = await requireVenueAccess(slug);
   const lowGrams = isLowStockGrams(venue.lowGrams) ? venue.lowGrams : LOW_STOCK_GRAMS;
 
-  // Brands with stock + strip in parallel with ordered brand names.
-  const [{ byBrand, strip }, brandRows] = await Promise.all([
-    loadVenueBrandStock(venue.id),
-    raw().execute({
-      sql: `SELECT id, name FROM brands ORDER BY sort_order, name`,
-      args: [],
-    }),
-  ]);
-
-  const rows: BrandRow[] = brandRows.rows.flatMap((brand) => {
-    const id = String(brand.id);
-    const s = byBrand.get(id);
-    if (!s || s.flavorCount === 0) return [];
-    return [
-      {
-        id,
-        name: String(brand.name),
-        flavorCount: s.flavorCount,
-        totalGrams: s.totalGrams,
-        attention: s.lowCount + s.outCount,
-      },
-    ];
+  // One SQL: brands that have stock at this venue + strip aggregates.
+  const result = await raw().execute({
+    sql: `
+      SELECT b.id AS id, b.name AS name,
+        COUNT(s.id) AS flavor_count,
+        COALESCE(SUM(s.grams), 0) AS total_grams,
+        SUM(CASE
+          WHEN s.grams > 0 AND s.grams < CASE
+            WHEN v.low_grams IN (50, 100, 200) THEN v.low_grams
+            ELSE 50
+          END THEN 1 ELSE 0 END) AS low_count,
+        SUM(CASE WHEN s.grams <= 0 THEN 1 ELSE 0 END) AS out_count
+      FROM brands b
+      JOIN flavors f ON f.brand_id = b.id
+      JOIN stock s ON s.flavor_id = f.id AND s.venue_id = ?
+      JOIN venues v ON v.id = ?
+      GROUP BY b.id
+      HAVING COUNT(s.id) > 0
+      ORDER BY b.sort_order, b.name
+    `,
+    args: [venue.id, venue.id],
   });
-  const attention = strip.lowCount + strip.outCount;
+
+  const rows: BrandRow[] = [];
+  let brandCount = 0;
+  let flavorCount = 0;
+  let totalGrams = 0;
+  let lowCount = 0;
+  let outCount = 0;
+
+  for (const row of result.rows) {
+    const fc = Number(row.flavor_count ?? 0);
+    const grams = Number(row.total_grams ?? 0);
+    const low = Number(row.low_count ?? 0);
+    const out = Number(row.out_count ?? 0);
+    brandCount += 1;
+    flavorCount += fc;
+    totalGrams += grams;
+    lowCount += low;
+    outCount += out;
+    rows.push({
+      id: String(row.id),
+      name: String(row.name),
+      flavorCount: fc,
+      totalGrams: grams,
+      attention: low + out,
+    });
+  }
+
+  const attention = lowCount + outCount;
 
   return (
     <div className="space-y-5 md:space-y-6">
@@ -72,16 +98,16 @@ export default async function VenueBrandsPage({
       </header>
 
       <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4 md:gap-3">
-        <StatCard icon={Layers} label="Брендов" value={String(strip.brandCount)} />
+        <StatCard icon={Layers} label="Брендов" value={String(brandCount)} />
         <StatCard
           icon={Package}
           label="Позиций"
-          value={strip.flavorCount.toLocaleString("ru-RU")}
+          value={flavorCount.toLocaleString("ru-RU")}
         />
         <StatCard
           icon={Scale}
           label="На складе"
-          value={formatGrams(strip.totalGrams)}
+          value={formatGrams(totalGrams)}
           tone="green"
         />
         <StatCard

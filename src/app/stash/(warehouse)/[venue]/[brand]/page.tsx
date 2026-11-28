@@ -1,4 +1,3 @@
-import { asc, eq } from "drizzle-orm";
 import { AlertTriangle, ArrowLeft, ChevronLeft, ChevronRight, Package, Scale } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -6,8 +5,7 @@ import { BrandMenu } from "@/components/stash/brand-admin";
 import { BrandPanel } from "@/components/stash/brand-panel";
 import { StatCard } from "@/components/stash/stat-card";
 import { requireVenueAccess } from "@/stash/access";
-import { db } from "@/stash/db";
-import { brands, flavors, lines, stock } from "@/stash/schema";
+import { raw } from "@/stash/db";
 import { formatGrams } from "@/stash/stock-summary";
 import { isLowStockGrams, LOW_STOCK_GRAMS, stockLevel } from "@/stash/stock-level";
 
@@ -19,33 +17,60 @@ export default async function BrandPage({
   const { venue: slug, brand: brandId } = await params;
   const { user, venue } = await requireVenueAccess(slug);
 
-  const allBrands = await db().query.brands.findMany({
-    orderBy: [asc(brands.sortOrder), asc(brands.name)],
-  });
-  const index = allBrands.findIndex((b) => b.id === brandId);
-  if (index === -1) redirect(`/stash/${slug}`);
-  const brand = allBrands[index];
-  const prev = allBrands[index - 1] ?? null;
-  const next = allBrands[index + 1] ?? null;
-
-  const [flavorRows, stockRows, lineRows] = await Promise.all([
-    db().query.flavors.findMany({
-      where: eq(flavors.brandId, brand.id),
-      orderBy: [asc(flavors.name)],
+  // Brands with stock at this venue only (for prev/next) + this brand's shelf in parallel.
+  const [navResult, shelfResult, brandResult] = await Promise.all([
+    raw().execute({
+      sql: `
+        SELECT DISTINCT b.id AS id, b.name AS name, b.sort_order AS sort_order
+        FROM brands b
+        JOIN flavors f ON f.brand_id = b.id
+        JOIN stock s ON s.flavor_id = f.id AND s.venue_id = ?
+        ORDER BY b.sort_order, b.name
+      `,
+      args: [venue.id],
     }),
-    db().query.stock.findMany({ where: eq(stock.venueId, venue.id) }),
-    db().query.lines.findMany({ where: eq(lines.brandId, brand.id) }),
+    raw().execute({
+      sql: `
+        SELECT f.id AS id, f.name AS name, f.pack_grams AS pack_grams,
+          f.price_kopecks AS price_kopecks, s.grams AS grams,
+          COALESCE(l.name, '') AS line_name
+        FROM stock s
+        JOIN flavors f ON f.id = s.flavor_id
+        LEFT JOIN lines l ON l.id = f.line_id AND f.line_id != ''
+        WHERE s.venue_id = ? AND f.brand_id = ?
+        ORDER BY f.name
+      `,
+      args: [venue.id, brandId],
+    }),
+    raw().execute({
+      sql: `SELECT id, name FROM brands WHERE id = ? LIMIT 1`,
+      args: [brandId],
+    }),
   ]);
-  const gramsByFlavor = new Map(stockRows.map((s) => [s.flavorId, s.grams]));
-  const lineName = new Map(lineRows.map((l) => [l.id, l.name]));
-  const rows = flavorRows.filter((f) => gramsByFlavor.has(f.id)).map((f) => ({
-    id: f.id,
-    name: f.name,
-    grams: gramsByFlavor.get(f.id) ?? 0,
-    lineName: lineName.get(f.lineId) ?? "",
-    packGrams: f.packGrams,
-    priceKopecks: f.priceKopecks,
+
+  const brandRow = brandResult.rows[0];
+  if (!brandRow) redirect(`/stash/${slug}`);
+  const brand = { id: String(brandRow.id), name: String(brandRow.name) };
+
+  const nav = navResult.rows.map((r) => ({ id: String(r.id), name: String(r.name) }));
+  let index = nav.findIndex((b) => b.id === brandId);
+  // Brand may exist but have no stock yet (admin just added) — still show it.
+  if (index === -1) {
+    nav.push(brand);
+    index = nav.length - 1;
+  }
+  const prev = nav[index - 1] ?? null;
+  const next = nav[index + 1] ?? null;
+
+  const rows = shelfResult.rows.map((r) => ({
+    id: String(r.id),
+    name: String(r.name ?? ""),
+    grams: Number(r.grams ?? 0),
+    lineName: String(r.line_name ?? ""),
+    packGrams: Number(r.pack_grams ?? 0),
+    priceKopecks: r.price_kopecks == null ? null : Number(r.price_kopecks),
   }));
+
   const lowGrams = isLowStockGrams(venue.lowGrams) ? venue.lowGrams : LOW_STOCK_GRAMS;
   const totalGrams = rows.reduce((sum, r) => sum + r.grams, 0);
   const attention = rows.filter((r) => stockLevel(r.grams, lowGrams) !== "ok").length;
@@ -119,12 +144,7 @@ function BrandArrow({
     );
   }
   return (
-    <Link
-      href={href}
-      aria-label={label}
-      title={label}
-      className={`stash-hit ${base}`}
-    >
+    <Link href={href} aria-label={label} title={label} className={`stash-hit ${base}`}>
       {children}
     </Link>
   );

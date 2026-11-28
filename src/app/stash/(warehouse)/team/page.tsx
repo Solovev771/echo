@@ -3,7 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { TeamManager, type TeamMember } from "@/components/stash/team-manager";
-import { requireUser } from "@/stash/access";
+import { listVenuesForUser, requireUser } from "@/stash/access";
 import { isEnvAdmin } from "@/stash/admins";
 import { db } from "@/stash/db";
 import { users } from "@/stash/schema";
@@ -26,7 +26,7 @@ export default async function TeamPage() {
   const [userRows, memberRows, venueRows, counts] = await Promise.all([
     db().query.users.findMany({ orderBy: [asc(users.createdAt)] }),
     db().query.memberships.findMany(),
-    db().query.venues.findMany(),
+    listVenuesForUser(user),
     staffCounts(),
   ]);
 
