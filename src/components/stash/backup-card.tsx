@@ -75,7 +75,7 @@ export function BackupCard({ initial }: { initial: BackupItem[] }) {
           <h2 className="mt-1 text-lg font-semibold">Чтобы не потерять склад</h2>
           <p className="mt-1 max-w-xl text-sm text-[var(--aura-muted)]">
             Каждую ночь в 06:00 по Москве сайт сам сохраняет снимок базы. Храним последние 21 день.
-            Скачать можно в любой момент.
+            Скачайте файл себе на компьютер — так копия будет и вне облака.
           </p>
         </div>
         <HardDriveDownload className="size-8 text-[#f0a65a]" aria-hidden />

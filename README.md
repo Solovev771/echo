@@ -58,15 +58,13 @@
 4. Deploy
 5. Domains → добавь `hpaura.su` и `www.hpaura.su`
 6. У регистратора домена укажи DNS-записи, которые покажет Vercel (обычно A/CNAME)
-7. В GitHub → Settings → Secrets добавьте тот же `CRON_SECRET`, чтобы экшен `stash-backup` копировал снимок ещё и в Artifacts (90 дней)
-
 Склад откроется как `https://hpaura.su/stash`.
 
 ### Резервные копии склада
 
 - Каждую ночь в **06:00 МСК** Vercel вызывает `/api/stash/backup` и пишет сжатый снимок в таблицу `stash_backups` (храним 21 день).
 - Админ: страница **Сотрудники** → блок «Резервные копии» → «Сделать сейчас» / «Скачать».
-- Дополнительно GitHub Actions (`stash-backup`) раз в сутки кладёт `.json.gz` в Artifacts на 90 дней.
+- Для выгрузки по API (скрипты) задайте `CRON_SECRET` в Vercel.
 
 ## Запуск
 
