@@ -1,0 +1,43 @@
+# External copy of the warehouse DB dump (kept 90 days as a GitHub Actions artifact).
+# Needs repository secrets: CRON_SECRET (same as on Vercel).
+name: stash-backup
+
+on:
+  schedule:
+    # 03:20 UTC ≈ 06:20 Moscow — a bit after the Vercel cron creates the snapshot
+    - cron: "20 3 * * *"
+  workflow_dispatch:
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create and download backup
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SITE: https://www.hpaura.su
+        run: |
+          set -euo pipefail
+          if [ -z "${CRON_SECRET:-}" ]; then
+            echo "CRON_SECRET is not set in GitHub Actions secrets" >&2
+            exit 1
+          fi
+          curl -fsS -X POST \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            -H "Content-Type: application/json" \
+            -d '{"note":"github-actions"}' \
+            "${SITE}/api/stash/backup" | tee create.json
+          curl -fsS \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            "${SITE}/api/stash/backup/download" \
+            -o aura-stash-latest.json.gz
+          ls -la aura-stash-latest.json.gz create.json
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: aura-stash-backup
+          path: |
+            aura-stash-latest.json.gz
+            create.json
+          retention-days: 90

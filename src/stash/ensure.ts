@@ -10,7 +10,7 @@ import { SEED_BRANDS, SEED_VENUES } from "./seed-brands";
 let ready: Promise<void> | null = null;
 
 /** Bump when the tables or the seed change. A matching value skips the migration round trips. */
-const SCHEMA_VERSION = "11";
+const SCHEMA_VERSION = "12";
 
 async function schemaIsCurrent() {
   try {
@@ -211,6 +211,18 @@ async function migrate() {
     created_at INTEGER NOT NULL
   )`);
   await sql.execute("CREATE INDEX IF NOT EXISTS mix_venue_created ON mixes(venue_id, created_at)");
+  await sql.execute(`CREATE TABLE IF NOT EXISTS stash_backups (
+    id TEXT PRIMARY KEY,
+    created_at INTEGER NOT NULL,
+    bytes INTEGER NOT NULL,
+    rows INTEGER NOT NULL,
+    source TEXT NOT NULL,
+    note TEXT,
+    payload TEXT NOT NULL
+  )`);
+  await sql.execute(
+    "CREATE INDEX IF NOT EXISTS stash_backups_created ON stash_backups(created_at)",
+  );
 }
 
 async function ensureColumns(

@@ -5,6 +5,10 @@
     {
       "path": "/api/stash/mixes/auto",
       "schedule": "0 8 * * 1"
+    },
+    {
+      "path": "/api/stash/backup",
+      "schedule": "0 3 * * *"
     }
   ]
 }

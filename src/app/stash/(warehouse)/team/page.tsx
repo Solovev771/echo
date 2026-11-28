@@ -2,9 +2,11 @@ import { asc } from "drizzle-orm";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { BackupCard } from "@/components/stash/backup-card";
 import { TeamManager, type TeamMember } from "@/components/stash/team-manager";
 import { listVenuesForUser, requireUser } from "@/stash/access";
 import { isEnvAdmin } from "@/stash/admins";
+import { listBackups } from "@/stash/backup";
 import { db } from "@/stash/db";
 import { users } from "@/stash/schema";
 import { STAFF_PER_VENUE, staffCounts } from "@/stash/seats";
@@ -23,11 +25,12 @@ export default async function TeamPage() {
   if (!user) redirect("/stash/login");
   if (user.role !== "admin") redirect("/stash");
 
-  const [userRows, memberRows, venueRows, counts] = await Promise.all([
+  const [userRows, memberRows, venueRows, counts, backups] = await Promise.all([
     db().query.users.findMany({ orderBy: [asc(users.createdAt)] }),
     db().query.memberships.findMany(),
     listVenuesForUser(user),
     staffCounts(),
+    listBackups(),
   ]);
 
   const members: TeamMember[] = userRows
@@ -60,6 +63,7 @@ export default async function TeamPage() {
           увидит. На точке три места. Журнал показывает, кто менял остатки.
         </p>
       </header>
+      <BackupCard initial={backups} />
       <TeamManager
         members={members}
         venues={venueRows.map((v) => ({
