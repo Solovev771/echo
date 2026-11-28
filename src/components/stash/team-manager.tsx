@@ -194,19 +194,15 @@ function MemberDialog({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [venueIds, setVenueIds] = useState<string[]>(
-    member?.venueIds ?? (venues.length === 1 ? [venues[0].id] : []),
+    member?.venueIds?.slice(0, 1) ?? (venues.length === 1 ? [venues[0].id] : []),
   );
   const { call, busy, error, setError } = useApi();
   const showVenues = member?.role !== "admin";
 
-  function toggle(id: string) {
-    setVenueIds((prev) => (prev.includes(id) ? prev.filter((v) => v !== id) : [...prev, id]));
-  }
-
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (showVenues && venueIds.length === 0) {
-      setError("Отметьте хотя бы одну точку");
+    if (showVenues && venueIds.length !== 1) {
+      setError("Выберите одну точку — Медведково или Королёв");
       return;
     }
     const ok = member
@@ -225,7 +221,9 @@ function MemberDialog({
       onOpenChange={onOpenChange}
       title={editing ? member!.name : "Новый сотрудник"}
       description={
-        editing ? member!.email : "Сотрудник войдёт по этому email и паролю и увидит отмеченные точки."
+        editing
+          ? member!.email
+          : "Сотрудник войдёт по этому email и паролю. Доступ — только к одной своей точке."
       }
     >
       <form onSubmit={submit} className="space-y-4">
@@ -268,10 +266,10 @@ function MemberDialog({
         ) : null}
         {showVenues ? (
           <fieldset className="space-y-1.5">
-            <legend className="text-xs text-[var(--aura-muted)]">Точки</legend>
+            <legend className="text-xs text-[var(--aura-muted)]">Точка (только одна)</legend>
             <div className="grid grid-cols-2 gap-2">
               {venues.map((v) => {
-                const checked = venueIds.includes(v.id);
+                const checked = venueIds[0] === v.id;
                 return (
                   <label
                     key={v.id}
@@ -282,9 +280,10 @@ function MemberDialog({
                     }`}
                   >
                     <input
-                      type="checkbox"
+                      type="radio"
+                      name="staff-venue"
                       checked={checked}
-                      onChange={() => toggle(v.id)}
+                      onChange={() => setVenueIds([v.id])}
                       className="size-4 accent-[#e86a17]"
                     />
                     {v.name}
@@ -292,6 +291,9 @@ function MemberDialog({
                 );
               })}
             </div>
+            <p className="text-[11px] text-[var(--aura-muted)]">
+              Медведково (Широкая) и Королёв (Стрекалова) не пересекаются.
+            </p>
           </fieldset>
         ) : null}
         <ErrorText>{error}</ErrorText>

@@ -10,7 +10,7 @@ import { SEED_BRANDS, SEED_VENUES } from "./seed-brands";
 let ready: Promise<void> | null = null;
 
 /** Bump when the tables or the seed change. A matching value skips the migration round trips. */
-const SCHEMA_VERSION = "8";
+const SCHEMA_VERSION = "9";
 
 async function schemaIsCurrent() {
   try {
@@ -276,50 +276,78 @@ async function seed() {
     (a): a is { email: string; password: string; name: string } =>
       Boolean(a.email && a.password),
   );
-  if (adminSpecs.length === 0) return;
 
-  const existingAdmins = await database.query.users.findMany({
-    where: inArray(
-      users.email,
-      adminSpecs.map((a) => a.email),
-    ),
-  });
+  if (adminSpecs.length > 0) {
+    const existingAdmins = await database.query.users.findMany({
+      where: inArray(
+        users.email,
+        adminSpecs.map((a) => a.email),
+      ),
+    });
 
-  const adminIds: string[] = [];
-  for (const admin of adminSpecs) {
-    const user = existingAdmins.find((u) => u.email === admin.email);
-    if (!user) {
-      const userId = id("usr");
-      await database.insert(users).values({
-        id: userId,
-        email: admin.email,
-        name: admin.name,
-        passwordHash: await hash(admin.password, 10),
-        role: "admin",
-        createdAt: now,
-      });
-      adminIds.push(userId);
-      continue;
-    }
-    adminIds.push(user.id);
-    const matches = await compare(admin.password, user.passwordHash);
-    if (!matches || user.role !== "admin") {
-      await database
-        .update(users)
-        .set({
+    const adminIds: string[] = [];
+    for (const admin of adminSpecs) {
+      const user = existingAdmins.find((u) => u.email === admin.email);
+      if (!user) {
+        const userId = id("usr");
+        await database.insert(users).values({
+          id: userId,
+          email: admin.email,
+          name: admin.name,
           passwordHash: await hash(admin.password, 10),
           role: "admin",
-          name: admin.name,
-        })
-        .where(eq(users.id, user.id));
+          createdAt: now,
+        });
+        adminIds.push(userId);
+        continue;
+      }
+      adminIds.push(user.id);
+      const matches = await compare(admin.password, user.passwordHash);
+      if (!matches || user.role !== "admin") {
+        await database
+          .update(users)
+          .set({
+            passwordHash: await hash(admin.password, 10),
+            role: "admin",
+            name: admin.name,
+          })
+          .where(eq(users.id, user.id));
+      }
+    }
+
+    const rows = adminIds.flatMap((userId) =>
+      allVenues.map((venue) => ({ id: id("mem"), userId, venueId: venue.id })),
+    );
+    if (rows.length > 0) {
+      await database.insert(memberships).values(rows).onConflictDoNothing();
     }
   }
 
-  const rows = adminIds.flatMap((userId) =>
-    allVenues.map((venue) => ({ id: id("mem"), userId, venueId: venue.id })),
-  );
-  if (rows.length > 0) {
-    await database.insert(memberships).values(rows).onConflictDoNothing();
+  // Staff: one point only (Медведково/Широкая ≠ Королёв/Стрекалова).
+  await isolateStaffToOneVenue();
+}
+
+/** Drop extra venue memberships so a staff account cannot see both points. */
+async function isolateStaffToOneVenue() {
+  const sql = raw();
+  const extras = await sql.execute(`
+    SELECT m.id AS id
+    FROM memberships m
+    JOIN users u ON u.id = m.user_id
+    WHERE u.role = 'staff'
+      AND m.id NOT IN (
+        SELECT MIN(m2.id)
+        FROM memberships m2
+        JOIN users u2 ON u2.id = m2.user_id
+        WHERE u2.role = 'staff'
+        GROUP BY m2.user_id
+      )
+  `);
+  for (const row of extras.rows) {
+    await sql.execute({
+      sql: "DELETE FROM memberships WHERE id = ?",
+      args: [String(row.id)],
+    });
   }
 }
 
@@ -328,10 +356,14 @@ export async function ensureStash() {
   if (!ready) {
     ready = (async () => {
       try {
-        if (await schemaIsCurrent()) return;
-        await migrate();
-        await seed();
-        await writeSchemaVersion();
+        if (!(await schemaIsCurrent())) {
+          await migrate();
+          await seed();
+          await writeSchemaVersion();
+        } else {
+          // Keep staff on a single point even when the schema is already current.
+          await isolateStaffToOneVenue();
+        }
       } catch (err) {
         ready = null;
         throw err;

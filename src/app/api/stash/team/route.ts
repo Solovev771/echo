@@ -11,7 +11,8 @@ import { seatBlock } from "@/stash/seats";
 
 const nameSchema = z.string().trim().min(1).max(60);
 const passwordSchema = z.string().min(8).max(100);
-const venueIdsSchema = z.array(z.string().min(1)).max(20);
+/** Staff get exactly one point — Медведково and Королёв stay separate. */
+const venueIdsSchema = z.array(z.string().min(1)).min(1).max(1);
 
 const createSchema = z.object({
   name: nameSchema,
@@ -31,7 +32,7 @@ const deleteSchema = z.object({ userId: z.string().min(1) });
 
 async function setVenues(userId: string, venueIds: string[]) {
   const known = new Set((await db().query.venues.findMany()).map((v) => v.id));
-  const wanted = [...new Set(venueIds)].filter((v) => known.has(v));
+  const wanted = [...new Set(venueIds)].filter((v) => known.has(v)).slice(0, 1);
   await db().delete(memberships).where(eq(memberships.userId, userId));
   if (wanted.length > 0) {
     await db()
@@ -53,7 +54,7 @@ export async function POST(request: Request) {
 
   const existing = await db().query.users.findFirst({ where: eq(users.email, email) });
   if (existing) return jsonError("Сотрудник с таким email уже есть", 409);
-  if (venueIds.length === 0) return jsonError("Отметьте хотя бы одну точку", 400);
+  if (venueIds.length !== 1) return jsonError("Выберите одну точку — свою", 400);
   const blocked = await seatBlock(venueIds);
   if (blocked) return jsonError(blocked, 409);
 

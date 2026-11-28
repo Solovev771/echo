@@ -56,8 +56,8 @@ export default async function TeamPage() {
         <p className="text-[11px] tracking-[0.28em] text-[#f0a65a] uppercase">HookahPlace Aura</p>
         <h1 className="mt-1 text-2xl font-semibold md:text-3xl">Сотрудники</h1>
         <p className="mt-1 text-sm text-[var(--aura-muted)]">
-          На каждой точке три места помимо вашего входа. Люди регистрируются сами. Журнал точки
-          показывает, кто и когда менял остатки.
+          На каждой точке три места. Сотрудник видит только свою точку: Медведково или Королёв.
+          Журнал показывает, кто и когда менял остатки.
         </p>
       </header>
       <TeamManager
