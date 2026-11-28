@@ -1,9 +1,5 @@
 {
   "framework": "nextjs",
-  "regions": [
-    "fra1",
-    "arn1"
-  ],
   "crons": [
     {
       "path": "/api/stash/mixes/auto",
