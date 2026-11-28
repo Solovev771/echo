@@ -1,13 +1,11 @@
-import { asc } from "drizzle-orm";
 import { AlertTriangle, ClipboardList, Layers, Package, Plus, Scale } from "lucide-react";
 import Link from "next/link";
 import { AddBrandButton } from "@/components/stash/brand-admin";
 import { BrandTable, type BrandRow } from "@/components/stash/brand-table";
 import { StatCard } from "@/components/stash/stat-card";
 import { requireVenueAccess } from "@/stash/access";
-import { db } from "@/stash/db";
-import { brands } from "@/stash/schema";
-import { formatGrams, loadVenueBrandStock } from "@/stash/stock-summary";
+import { raw } from "@/stash/db";
+import { formatGrams, isLowStockGrams, LOW_STOCK_GRAMS, loadVenueBrandStock } from "@/stash/stock-summary";
 
 export default async function VenueBrandsPage({
   params,
@@ -16,19 +14,25 @@ export default async function VenueBrandsPage({
 }) {
   const { venue: slug } = await params;
   const { user, venue } = await requireVenueAccess(slug);
+  const lowGrams = isLowStockGrams(venue.lowGrams) ? venue.lowGrams : LOW_STOCK_GRAMS;
 
-  const list = await db().query.brands.findMany({
-    orderBy: [asc(brands.sortOrder), asc(brands.name)],
-  });
-  const { byBrand, strip } = await loadVenueBrandStock(venue.id);
+  // Brands with stock + strip in parallel with ordered brand names.
+  const [{ byBrand, strip }, brandRows] = await Promise.all([
+    loadVenueBrandStock(venue.id),
+    raw().execute({
+      sql: `SELECT id, name FROM brands ORDER BY sort_order, name`,
+      args: [],
+    }),
+  ]);
 
-  const rows: BrandRow[] = list.flatMap((brand) => {
-    const s = byBrand.get(brand.id);
+  const rows: BrandRow[] = brandRows.rows.flatMap((brand) => {
+    const id = String(brand.id);
+    const s = byBrand.get(id);
     if (!s || s.flavorCount === 0) return [];
     return [
       {
-        id: brand.id,
-        name: brand.name,
+        id,
+        name: String(brand.name),
         flavorCount: s.flavorCount,
         totalGrams: s.totalGrams,
         attention: s.lowCount + s.outCount,
@@ -63,6 +67,7 @@ export default async function VenueBrandsPage({
         </div>
         <p className="mt-1 text-sm text-[var(--aura-muted)]">
           Остатки табака по брендам. Откройте бренд, чтобы списать или пополнить.
+          {lowGrams ? ` «Мало» — меньше ${lowGrams} г.` : ""}
         </p>
       </header>
 

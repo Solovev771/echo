@@ -19,7 +19,9 @@ async function WarehouseFrame({ children }: { children: React.ReactNode }) {
   await ensureStash();
   const user = await requireUser();
   const venues = user ? await listVenuesForUser(user) : [];
-  const counts = await attentionCounts(venues.map((v) => v.id));
+  const venueIds = venues.map((v) => v.id);
+  // Badge counts in parallel with painting path — already have venues.
+  const counts = venueIds.length > 0 ? await attentionCounts(venueIds) : new Map<string, number>();
   if (venues.some((v) => v.mixAuto)) after(() => runAutonomousMixes());
 
   const shellVenues: ShellVenue[] = venues.map((v) => ({

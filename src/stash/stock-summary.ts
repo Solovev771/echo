@@ -1,8 +1,8 @@
 import { eq } from "drizzle-orm";
 import { cache } from "react";
 import { db, raw } from "./db";
-import { stock, venues } from "./schema";
-import { isLowStockGrams, LOW_STOCK_GRAMS, stockLevel } from "./stock-level";
+import { venues } from "./schema";
+import { isLowStockGrams, LOW_STOCK_GRAMS } from "./stock-level";
 
 export { formatGrams, isLowStockGrams, LOW_STOCK_GRAMS, LOW_STOCK_OPTIONS, stockLevel } from "./stock-level";
 export type { LowStockGrams } from "./stock-level";
@@ -104,39 +104,51 @@ export const attentionCounts = cache(async function attentionCounts(venueIds: st
   return counts;
 });
 
+/** One SQL round-trip: brand cards + strip for a venue. */
 export const loadVenueBrandStock = cache(async function loadVenueBrandStock(
   venueId: string,
 ): Promise<{ byBrand: Map<string, BrandStockSummary>; strip: VenueStockStrip }> {
-  const lowGrams = await venueLowGrams(venueId);
-  const [flavorRows, stockRows] = await Promise.all([
-    db().query.flavors.findMany(),
-    db().query.stock.findMany({ where: eq(stock.venueId, venueId) }),
-  ]);
+  const result = await raw().execute({
+    sql: `
+      SELECT f.brand_id AS brand_id,
+        COUNT(s.id) AS flavor_count,
+        COALESCE(SUM(s.grams), 0) AS total_grams,
+        SUM(CASE
+          WHEN s.grams > 0 AND s.grams < CASE
+            WHEN v.low_grams IN (50, 100, 200) THEN v.low_grams
+            ELSE 50
+          END THEN 1 ELSE 0 END) AS low_count,
+        SUM(CASE WHEN s.grams <= 0 THEN 1 ELSE 0 END) AS out_count
+      FROM stock s
+      JOIN flavors f ON f.id = s.flavor_id
+      JOIN venues v ON v.id = s.venue_id
+      WHERE s.venue_id = ?
+      GROUP BY f.brand_id
+    `,
+    args: [venueId],
+  });
 
-  const gramsByFlavor = new Map(stockRows.map((s) => [s.flavorId, s.grams]));
   const byBrand = new Map<string, BrandStockSummary>();
-
-  for (const flavor of flavorRows) {
-    if (!gramsByFlavor.has(flavor.id)) continue;
-    const grams = gramsByFlavor.get(flavor.id) ?? 0;
-    const current = byBrand.get(flavor.brandId) ?? emptyBrandSummary(flavor.brandId);
-    current.flavorCount += 1;
-    current.totalGrams += grams;
-    const level = stockLevel(grams, lowGrams);
-    if (level === "low") current.lowCount += 1;
-    if (level === "out") current.outCount += 1;
-    byBrand.set(flavor.brandId, current);
-  }
-
   const strip: VenueStockStrip = {
-    brandCount: [...byBrand.values()].filter((summary) => summary.flavorCount > 0).length,
+    brandCount: 0,
     brandsWithStock: 0,
     flavorCount: 0,
     totalGrams: 0,
     lowCount: 0,
     outCount: 0,
   };
-  for (const summary of byBrand.values()) {
+
+  for (const row of result.rows) {
+    const brandId = String(row.brand_id);
+    const summary: BrandStockSummary = {
+      brandId,
+      flavorCount: Number(row.flavor_count ?? 0),
+      totalGrams: Number(row.total_grams ?? 0),
+      lowCount: Number(row.low_count ?? 0),
+      outCount: Number(row.out_count ?? 0),
+    };
+    byBrand.set(brandId, summary);
+    if (summary.flavorCount > 0) strip.brandCount += 1;
     if (summary.totalGrams > 0) strip.brandsWithStock += 1;
     strip.flavorCount += summary.flavorCount;
     strip.totalGrams += summary.totalGrams;
@@ -156,35 +168,36 @@ export type RunningLowRow = {
   packGrams: number;
 };
 
-/** Flavors at a venue that are low or out, low first, then by brand and name. */
+/** Flavors at a venue that are low or out — one joined query. */
 export const loadRunningLow = cache(async function loadRunningLow(venueId: string): Promise<RunningLowRow[]> {
-  const lowGrams = await venueLowGrams(venueId);
-  const [brandRows, flavorRows, stockRows] = await Promise.all([
-    db().query.brands.findMany(),
-    db().query.flavors.findMany(),
-    db().query.stock.findMany({ where: eq(stock.venueId, venueId) }),
-  ]);
-  const brandName = new Map(brandRows.map((b) => [b.id, b.name]));
-  const gramsByFlavor = new Map(stockRows.map((s) => [s.flavorId, s.grams]));
+  const result = await raw().execute({
+    sql: `
+      SELECT f.id AS flavor_id, f.name AS flavor_name, f.pack_grams AS pack_grams,
+        b.id AS brand_id, b.name AS brand_name, s.grams AS grams
+      FROM stock s
+      JOIN flavors f ON f.id = s.flavor_id
+      JOIN brands b ON b.id = f.brand_id
+      JOIN venues v ON v.id = s.venue_id
+      WHERE s.venue_id = ?
+        AND (
+          s.grams <= 0
+          OR s.grams < CASE
+            WHEN v.low_grams IN (50, 100, 200) THEN v.low_grams
+            ELSE 50
+          END
+        )
+      ORDER BY CASE WHEN s.grams <= 0 THEN 1 ELSE 0 END,
+        b.sort_order, b.name, f.name
+    `,
+    args: [venueId],
+  });
 
-  return flavorRows
-    .filter((f) => gramsByFlavor.has(f.id))
-    .map((f) => ({
-      flavorId: f.id,
-      flavorName: f.name,
-      brandId: f.brandId,
-      brandName: brandName.get(f.brandId) ?? "",
-      grams: gramsByFlavor.get(f.id) ?? 0,
-      packGrams: f.packGrams,
-    }))
-    .filter((row) => stockLevel(row.grams, lowGrams) !== "ok")
-    .sort((a, b) => {
-      const la = stockLevel(a.grams, lowGrams) === "low" ? 0 : 1;
-      const lb = stockLevel(b.grams, lowGrams) === "low" ? 0 : 1;
-      if (la !== lb) return la - lb;
-      return (
-        a.brandName.localeCompare(b.brandName, "ru") ||
-        a.flavorName.localeCompare(b.flavorName, "ru")
-      );
-    });
+  return result.rows.map((row) => ({
+    flavorId: String(row.flavor_id),
+    flavorName: String(row.flavor_name ?? ""),
+    brandId: String(row.brand_id),
+    brandName: String(row.brand_name ?? ""),
+    grams: Number(row.grams ?? 0),
+    packGrams: Number(row.pack_grams ?? 0),
+  }));
 });

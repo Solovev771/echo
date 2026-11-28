@@ -356,14 +356,11 @@ export async function ensureStash() {
   if (!ready) {
     ready = (async () => {
       try {
-        if (!(await schemaIsCurrent())) {
-          await migrate();
-          await seed();
-          await writeSchemaVersion();
-        } else {
-          // Keep staff on a single point even when the schema is already current.
-          await isolateStaffToOneVenue();
-        }
+        // Warm path: one meta read. Do not re-scan memberships on every cold start.
+        if (await schemaIsCurrent()) return;
+        await migrate();
+        await seed();
+        await writeSchemaVersion();
       } catch (err) {
         ready = null;
         throw err;
