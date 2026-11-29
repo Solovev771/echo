@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   Blend,
   ChevronRight,
+  ClipboardCheck,
   ClipboardList,
   Flame,
   History,
@@ -39,7 +40,7 @@ function currentVenueSlug(pathname: string, venues: ShellVenue[]) {
   return venues.find((v) => v.slug === segment)?.slug ?? null;
 }
 
-const VENUE_SUBPAGES = ["low", "history", "supplies", "mixes", "chefs"];
+const VENUE_SUBPAGES = ["low", "history", "supplies", "mixes", "chefs", "inventory"];
 
 /** "/low", "/history" or "/supplies" for venue sections (including nested supply pages), else "". */
 function venueSubpage(pathname: string) {
@@ -317,6 +318,12 @@ export function StashShell({
                   icon={ClipboardList}
                   label="Список на заказ"
                   hint="≤ 100 г, бренд за брендом, файл"
+                />
+                <SheetLink
+                  href={`/stash/${venue.slug}/inventory`}
+                  icon={ClipboardCheck}
+                  label="Инвентаризация"
+                  hint="Пересчитать полку и вписать факт"
                 />
                 <SheetLink href={`/stash/${venue.slug}/supplies`} icon={Truck} label="Поставки" hint="Все приёмки табака" />
                 <SheetLink href={`/stash/${venue.slug}/mixes`} icon={Blend} label="Миксы" hint="Чаша из того, что на точке" />

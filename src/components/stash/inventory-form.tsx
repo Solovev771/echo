@@ -1,0 +1,262 @@
+"use client";
+
+import { Check, Search } from "lucide-react";
+import { useMemo, useState } from "react";
+import { formatGrams } from "@/stash/stock-level";
+
+export type InventoryRow = {
+  id: string;
+  name: string;
+  brandId: string;
+  brandName: string;
+  lineName: string;
+  packGrams: number;
+  grams: number;
+};
+
+const MAX_GRAMS = 100_000;
+const BATCH = 100;
+
+function parseGrams(raw: string): number | null {
+  const text = raw.trim().replace(/\s/g, "");
+  if (!text) return null;
+  if (!/^\d+$/.test(text)) return NaN;
+  const value = Number(text);
+  return value > MAX_GRAMS ? NaN : value;
+}
+
+export function InventoryForm({ venueSlug, rows }: { venueSlug: string; rows: InventoryRow[] }) {
+  const [current, setCurrent] = useState(() => new Map(rows.map((r) => [r.id, r.grams])));
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const [query, setQuery] = useState("");
+  const [brandId, setBrandId] = useState<string>("all");
+  const [onlyChanged, setOnlyChanged] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [savedCount, setSavedCount] = useState(0);
+
+  const brands = useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const r of rows) if (!seen.has(r.brandId)) seen.set(r.brandId, r.brandName);
+    return [...seen].map(([id, name]) => ({ id, name }));
+  }, [rows]);
+
+  const changes = useMemo(() => {
+    const list: { flavorId: string; grams: number }[] = [];
+    let invalid = 0;
+    for (const [id, raw] of Object.entries(draft)) {
+      const value = parseGrams(raw);
+      if (value === null) continue;
+      if (Number.isNaN(value)) {
+        invalid += 1;
+        continue;
+      }
+      if (value !== current.get(id)) list.push({ flavorId: id, grams: value });
+    }
+    return { list, invalid };
+  }, [draft, current]);
+
+  const changedIds = useMemo(() => new Set(changes.list.map((c) => c.flavorId)), [changes]);
+
+  const visible = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return rows.filter((r) => {
+      if (brandId !== "all" && r.brandId !== brandId) return false;
+      if (onlyChanged && !changedIds.has(r.id)) return false;
+      if (!needle) return true;
+      return `${r.brandName} ${r.lineName} ${r.name}`.toLowerCase().includes(needle);
+    });
+  }, [rows, brandId, onlyChanged, changedIds, query]);
+
+  const groups = useMemo(() => {
+    const out: { brandId: string; brandName: string; items: InventoryRow[] }[] = [];
+    for (const r of visible) {
+      const last = out[out.length - 1];
+      if (last && last.brandId === r.brandId) last.items.push(r);
+      else out.push({ brandId: r.brandId, brandName: r.brandName, items: [r] });
+    }
+    return out;
+  }, [visible]);
+
+  async function save() {
+    if (changes.list.length === 0 || changes.invalid > 0) return;
+    setBusy(true);
+    setError("");
+    try {
+      const next = new Map(current);
+      for (let i = 0; i < changes.list.length; i += BATCH) {
+        const res = await fetch("/api/stash/inventory", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ venueSlug, counts: changes.list.slice(i, i + BATCH) }),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          error?: string;
+          saved?: Record<string, number>;
+        };
+        if (!res.ok) throw new Error(data.error || "Не получилось сохранить");
+        for (const [id, grams] of Object.entries(data.saved ?? {})) next.set(id, grams);
+      }
+      setCurrent(next);
+      setSavedCount(changes.list.length);
+      setDraft({});
+      setOnlyChanged(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Нет связи с сервером");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (rows.length === 0) {
+    return (
+      <p className="rounded-xl border border-white/10 bg-black/30 px-4 py-6 text-sm text-[var(--aura-muted)]">
+        На этой точке пока нет позиций. Добавьте их через поставку или в бренде.
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-4 pb-24">
+      <div className="space-y-2.5">
+        <label className="relative block">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[var(--aura-muted)]"
+            aria-hidden
+          />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Поиск: бренд, линейка или вкус"
+            className="h-11 w-full rounded-xl border border-white/12 bg-black/40 pr-3 pl-9 text-base outline-none placeholder:text-[var(--aura-muted)]/70 focus:border-[var(--aura-amber)] md:h-10 md:text-sm"
+          />
+        </label>
+        <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0">
+          <Chip active={brandId === "all" && !onlyChanged} onClick={() => { setBrandId("all"); setOnlyChanged(false); }}>
+            Все · {rows.length}
+          </Chip>
+          {changes.list.length > 0 ? (
+            <Chip active={onlyChanged} onClick={() => setOnlyChanged((v) => !v)}>
+              Изменённые · {changes.list.length}
+            </Chip>
+          ) : null}
+          {brands.map((b) => (
+            <Chip key={b.id} active={brandId === b.id} onClick={() => setBrandId(b.id)}>
+              {b.name}
+            </Chip>
+          ))}
+        </div>
+      </div>
+
+      {savedCount > 0 && changes.list.length === 0 ? (
+        <p className="flex items-center gap-2 rounded-xl bg-emerald-500/12 px-4 py-3 text-sm text-emerald-300 ring-1 ring-inset ring-emerald-400/25">
+          <Check className="size-4" aria-hidden />
+          Сохранено позиций: {savedCount}. Видно в «Журнале».
+        </p>
+      ) : null}
+
+      {groups.length === 0 ? (
+        <p className="px-1 text-sm text-[var(--aura-muted)]">Ничего не нашлось.</p>
+      ) : (
+        groups.map((group) => (
+          <section key={group.brandId} className="overflow-hidden rounded-2xl border border-white/10 bg-[#121110]/85">
+            <h2 className="border-b border-white/8 px-4 py-2.5 text-sm font-semibold">{group.brandName}</h2>
+            <ul>
+              {group.items.map((row) => {
+                const raw = draft[row.id] ?? "";
+                const parsed = parseGrams(raw);
+                const bad = parsed !== null && Number.isNaN(parsed);
+                const changed = changedIds.has(row.id);
+                const was = current.get(row.id) ?? 0;
+                return (
+                  <li
+                    key={row.id}
+                    className={`flex items-center gap-3 border-t border-white/6 px-4 py-2.5 first:border-t-0 ${
+                      changed ? "bg-[var(--aura-amber)]/8" : ""
+                    }`}
+                  >
+                    <label htmlFor={`inv-${row.id}`} className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">{row.name}</span>
+                      <span className="block truncate text-xs text-[var(--aura-muted)]">
+                        {[row.lineName, row.packGrams ? `${row.packGrams} г пачка` : ""].filter(Boolean).join(" · ") ||
+                          "—"}
+                        {" · сейчас "}
+                        <span className="tabular-nums">{formatGrams(was)}</span>
+                      </span>
+                    </label>
+                    <div className="relative w-28 shrink-0">
+                      <input
+                        id={`inv-${row.id}`}
+                        type="text"
+                        inputMode="numeric"
+                        enterKeyHint="next"
+                        autoComplete="off"
+                        value={raw}
+                        placeholder={String(was)}
+                        onChange={(e) => setDraft((d) => ({ ...d, [row.id]: e.target.value }))}
+                        className={`h-11 w-full rounded-lg border bg-black/40 pr-7 pl-3 text-right text-base font-semibold tabular-nums outline-none placeholder:font-normal placeholder:text-[var(--aura-muted)]/60 focus:border-[var(--aura-amber)] md:h-10 ${
+                          bad ? "border-red-400/70" : changed ? "border-[var(--aura-amber)]/60" : "border-white/12"
+                        }`}
+                      />
+                      <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-[var(--aura-muted)]">
+                        г
+                      </span>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))
+      )}
+
+      <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 border-t border-white/10 bg-[#0b0b0b]/95 px-4 py-3 backdrop-blur md:sticky md:bottom-0 md:mx-0 md:rounded-xl md:border md:px-4">
+        <div className="mx-auto flex max-w-6xl items-center gap-3">
+          <p className="min-w-0 flex-1 text-sm text-[var(--aura-muted)]">
+            {error ? (
+              <span className="text-red-400">{error}</span>
+            ) : changes.invalid > 0 ? (
+              <span className="text-red-400">Только целые граммы, до 100 000</span>
+            ) : changes.list.length > 0 ? (
+              <>Изменено: <span className="font-semibold text-[var(--aura-white)] tabular-nums">{changes.list.length}</span></>
+            ) : (
+              "Впишите факт в нужные строки"
+            )}
+          </p>
+          <button
+            type="button"
+            onClick={save}
+            disabled={busy || changes.list.length === 0 || changes.invalid > 0}
+            className="h-11 shrink-0 rounded-xl bg-[var(--aura-glow)] px-5 text-sm font-semibold text-black transition hover:brightness-110 active:scale-[0.98] disabled:opacity-50 md:h-10"
+          >
+            {busy ? "Сохраняю…" : "Сохранить"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Chip({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`h-9 shrink-0 rounded-full border px-3 text-sm whitespace-nowrap transition ${
+        active
+          ? "border-[var(--aura-amber)]/60 bg-[var(--aura-amber)]/20 text-[#f0a65a]"
+          : "border-white/12 bg-white/5 text-[var(--aura-white)]/80"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
