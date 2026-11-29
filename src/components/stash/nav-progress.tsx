@@ -26,18 +26,41 @@ export function NavProgress() {
 
   useEffect(() => {
     if (!leaving) return;
-    const timer = setTimeout(() => setNow(Date.now()), 20000);
-    return () => clearTimeout(timer);
+    const tick = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(tick);
   }, [leaving]);
 
-  const pending = leaving !== null && leaving.from === pathname && now - leaving.at < 20000;
-  if (!pending) return null;
+  useEffect(() => {
+    setLeaving(null);
+    setNow(0);
+  }, [pathname]);
+
+  if (!leaving || leaving.from !== pathname) return null;
+  const elapsed = now ? now - leaving.at : 0;
+  const stuck = elapsed >= 15_000;
   return (
-    <div
-      aria-hidden
-      className="pointer-events-none fixed inset-x-0 top-0 z-[90] h-[3px] overflow-hidden bg-[var(--aura-amber)]/15"
-    >
-      <div className="aura-nav-progress h-full w-1/3 bg-[var(--aura-glow)]" />
-    </div>
+    <>
+      <div
+        aria-hidden
+        className="pointer-events-none fixed inset-x-0 top-0 z-[90] h-[3px] overflow-hidden bg-[var(--aura-amber)]/15"
+      >
+        <div className="aura-nav-progress h-full w-1/3 bg-[var(--aura-glow)]" />
+      </div>
+      {stuck ? (
+        <div
+          role="status"
+          className="fixed inset-x-0 top-3 z-[91] mx-auto w-[min(92vw,24rem)] rounded-xl border border-white/12 bg-[#171513]/95 px-3 py-2 text-center text-xs text-[var(--aura-muted)] shadow-lg backdrop-blur"
+        >
+          Страница долго грузится.{" "}
+          <button
+            type="button"
+            className="font-medium text-[#f0a65a] underline-offset-2 hover:underline"
+            onClick={() => window.location.reload()}
+          >
+            Обновить
+          </button>
+        </div>
+      ) : null}
+    </>
   );
 }

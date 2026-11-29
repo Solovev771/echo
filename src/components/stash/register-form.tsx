@@ -1,6 +1,6 @@
 "use client";
 
-import { stashFetch } from "@/stash/client-fetch";
+import { stashJson } from "@/stash/client-fetch";
 import { useState, type CSSProperties } from "react";
 import { AuraPulse } from "@/components/stash/aura-pulse";
 
@@ -38,40 +38,25 @@ export function RegisterForm({ venues, limit }: { venues: VenueSeat[]; limit: nu
     e.preventDefault();
     setLoading(true);
     setError("");
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 12_000);
     try {
-      const res = await stashFetch("/api/stash/register", {
+      const result = await stashJson<{ ok?: boolean; error?: string }>("/api/stash/register", {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({ name, email, password, venueSlug }),
-        signal: ctrl.signal,
       });
-      const raw = await res.text();
-      let data: { ok?: boolean; error?: string } = {};
-      try {
-        data = raw ? (JSON.parse(raw) as { ok?: boolean; error?: string }) : {};
-      } catch {
-        setError("Сервер вернул ошибку. Обновите страницу и попробуйте снова.");
-        setLoading(false);
-        return;
-      }
-      if (!res.ok) {
-        setError(data.error || "Не удалось зарегистрироваться");
+      if (!result.ok) {
+        setError(result.error || "Не удалось зарегистрироваться");
         setLoading(false);
         return;
       }
       window.location.assign("/stash");
     } catch (err) {
-      const aborted = err instanceof DOMException && err.name === "AbortError";
       setError(
-        aborted
-          ? "Сервер долго не отвечает. Включите Wi‑Fi или попробуйте позже."
+        err instanceof Error
+          ? err.message
           : "Не удалось связаться с сервером. Проверьте интернет и обновите страницу.",
       );
       setLoading(false);
-    } finally {
-      clearTimeout(timer);
     }
   }
 

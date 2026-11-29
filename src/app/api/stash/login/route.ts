@@ -7,6 +7,8 @@ import {
   STASH_COOKIE,
 } from "@/stash/auth";
 
+export const maxDuration = 30;
+
 const bodySchema = z.object({
   email: z.string().trim().toLowerCase().email(),
   password: z.string().min(1),
@@ -18,6 +20,12 @@ function clientError(err: unknown) {
     return {
       error: "Сервер не настроен: не задан STASH_SESSION_SECRET в Vercel",
       status: 500,
+    };
+  }
+  if (/долго не отвечает|aborted|AbortError|timed?\s*out|timeout/i.test(message)) {
+    return {
+      error: "Сервер долго не отвечает. Обновите страницу или запасной вход.",
+      status: 504,
     };
   }
   if (

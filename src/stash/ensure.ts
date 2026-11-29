@@ -415,6 +415,24 @@ async function isolateStaffToOneVenue() {
   }
 }
 
+const ENSURE_MS = 20_000;
+
+function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(message)), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
+}
+
 export async function ensureStash() {
   await connection();
   if (!ready) {
@@ -436,5 +454,15 @@ export async function ensureStash() {
       }
     })();
   }
-  return ready;
+  try {
+    await withTimeout(
+      ready,
+      ENSURE_MS,
+      "База долго не отвечает. Обновите страницу или зайдите через запасной вход.",
+    );
+  } catch (err) {
+    // Drop a stuck bootstrap so the next request can retry after Turso recovers.
+    ready = null;
+    throw err;
+  }
 }

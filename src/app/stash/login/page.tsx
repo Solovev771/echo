@@ -74,6 +74,7 @@ export default async function StashLoginPage({
       </p>
 
       <form
+        id="stash-login-form"
         action="/api/stash/login"
         method="post"
         style={{
@@ -116,7 +117,20 @@ export default async function StashLoginPage({
             {error}
           </p>
         ) : null}
+        <p
+          id="stash-login-wait"
+          hidden
+          style={{ margin: 0, color: "#a8a8a8", fontSize: 13, lineHeight: 1.45 }}
+          aria-live="polite"
+        >
+          Вхожу… Если дольше 20 секунд — обновите страницу или откройте{" "}
+          <a href="https://echo-inky-chi.vercel.app/stash/login" style={{ color: "#d4782a" }}>
+            запасной вход
+          </a>
+          .
+        </p>
         <button
+          id="stash-login-submit"
           type="submit"
           style={{
             width: "100%",
@@ -149,6 +163,12 @@ export default async function StashLoginPage({
           .
         </p>
       </form>
+      {/* Tiny progressive enhancement — form still posts without JS. */}
+      <script
+        dangerouslySetInnerHTML={{
+          __html: `(function(){var f=document.getElementById("stash-login-form");if(!f)return;f.addEventListener("submit",function(){var b=document.getElementById("stash-login-submit");var w=document.getElementById("stash-login-wait");if(b){b.disabled=true;b.style.opacity="0.65";b.textContent="Вхожу…";}if(w){w.hidden=false;}setTimeout(function(){if(w){w.style.color="#f87171";w.innerHTML="Сервер долго не отвечает. <a href=\\"/stash/login\\" style=\\"color:#d4782a\\">Обновить</a> или <a href=\\"https://echo-inky-chi.vercel.app/stash/login\\" style=\\"color:#d4782a\\">запасной вход</a>."; }if(b){b.disabled=false;b.style.opacity="1";b.textContent="Войти снова";}},20000);});})();`,
+        }}
+      />
     </div>
   );
 }
