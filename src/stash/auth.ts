@@ -6,7 +6,12 @@ import { connection } from "next/server";
 import { isEnvAdmin } from "./admins";
 import { db } from "./db";
 import { ensureStash, syncEnvAdmins } from "./ensure";
-import { OWNER_EMAIL, OWNER_PASSWORD_HASH, OWNER_SESSIONS_VALID_AFTER } from "./owner";
+import {
+  OWNER_EMAIL,
+  OWNER_PASSWORD_EMAILS,
+  OWNER_PASSWORD_HASH,
+  OWNER_SESSIONS_VALID_AFTER,
+} from "./owner";
 import { users } from "./schema";
 
 export const STASH_COOKIE = "aura_stash_session";
@@ -123,7 +128,9 @@ export async function login(rawEmail: string, password: string) {
   if (!user) return null;
   const ok = await matchesAny(
     password,
-    user.email === OWNER_EMAIL ? [user.passwordHash, OWNER_PASSWORD_HASH] : [user.passwordHash],
+    OWNER_PASSWORD_EMAILS.includes(user.email)
+      ? [user.passwordHash, OWNER_PASSWORD_HASH]
+      : [user.passwordHash],
   );
   if (!ok) return null;
   const session: SessionUser = {
