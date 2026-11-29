@@ -35,18 +35,52 @@ function clientError(err: unknown) {
   return { error: "Ошибка входа, попробуйте ещё раз", status: 500 };
 }
 
+function wantsHtml(request: Request) {
+  const accept = request.headers.get("accept") || "";
+  const type = request.headers.get("content-type") || "";
+  return type.includes("application/x-www-form-urlencoded") || type.includes("multipart/form-data")
+    ? true
+    : accept.includes("text/html") && !accept.includes("application/json");
+}
+
+function loginRedirect(request: Request, path: string, cookie?: string) {
+  const url = new URL(path, request.url);
+  const response = NextResponse.redirect(url, 303);
+  if (cookie) {
+    response.cookies.set(STASH_COOKIE, cookie, SESSION_COOKIE_OPTIONS);
+  }
+  return response;
+}
+
+async function readCredentials(request: Request) {
+  const type = request.headers.get("content-type") || "";
+  if (type.includes("application/json")) {
+    const json = await request.json().catch(() => null);
+    return bodySchema.safeParse(json);
+  }
+  const form = await request.formData().catch(() => null);
+  if (!form) return bodySchema.safeParse(null);
+  return bodySchema.safeParse({
+    email: String(form.get("email") ?? ""),
+    password: String(form.get("password") ?? ""),
+  });
+}
+
 export async function POST(request: Request) {
+  const html = wantsHtml(request);
   try {
     await connection();
-    const json = await request.json().catch(() => null);
-    const parsed = bodySchema.safeParse(json);
+    const parsed = await readCredentials(request);
     if (!parsed.success) {
+      if (html) return loginRedirect(request, "/stash/login?e=1");
       return NextResponse.json({ error: "Проверьте email и пароль" }, { status: 400 });
     }
     const result = await login(parsed.data.email, parsed.data.password);
     if (!result) {
+      if (html) return loginRedirect(request, "/stash/login?e=auth");
       return NextResponse.json({ error: "Неверный логин или пароль" }, { status: 401 });
     }
+    if (html) return loginRedirect(request, "/stash", result.token);
     const response = NextResponse.json({
       ok: true,
       user: { name: result.user.name, role: result.user.role },
@@ -56,6 +90,7 @@ export async function POST(request: Request) {
   } catch (err) {
     console.error("[stash/login]", err instanceof Error ? err.message : err);
     const { error, status } = clientError(err);
+    if (html) return loginRedirect(request, "/stash/login?e=server");
     return NextResponse.json({ error }, { status });
   }
 }

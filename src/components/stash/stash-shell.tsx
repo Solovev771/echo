@@ -17,7 +17,7 @@ import {
   Warehouse,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { AuraDialog } from "@/components/stash/kit";
 import { shortVenueName } from "@/stash/stock-level";
@@ -48,11 +48,13 @@ function venueSubpage(pathname: string) {
 }
 
 function useLogout() {
-  const router = useRouter();
   return async () => {
-    await fetch("/api/stash/logout", { method: "POST" });
-    router.replace("/stash/login");
-    router.refresh();
+    try {
+      await fetch("/api/stash/logout", { method: "POST" });
+    } catch {
+      // Still leave the app — cookie clear may have partially applied.
+    }
+    window.location.assign("/stash/login");
   };
 }
 
@@ -434,8 +436,8 @@ function BottomTab({ href, label, icon: Icon, active, badge }: NavItem) {
   return (
     <Link
       href={href}
-      // Phone bottom bar: keep prefetch so tab switches feel instant.
-      // Desktop sidebar links stay prefetch={false} (they were over-fetching).
+      // Prefetch on LTE stacks heavy RSC next to the current page and freezes the phone.
+      prefetch={false}
       aria-current={active ? "page" : undefined}
       className={`stash-hit relative flex h-16 flex-col items-center justify-center gap-1 rounded-lg border border-transparent text-[11px] font-medium ${
         active ? "text-[#f0a65a]" : "text-[var(--aura-muted)]"

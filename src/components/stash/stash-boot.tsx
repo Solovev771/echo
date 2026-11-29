@@ -9,7 +9,7 @@ export function StashBoot() {
 
   useEffect(() => {
     // Phone networks in RU often stall mid-stream; surface recovery sooner.
-    const timer = setTimeout(() => setStuck(true), 5000);
+    const timer = setTimeout(() => setStuck(true), 3500);
     return () => clearTimeout(timer);
   }, []);
 

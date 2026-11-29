@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState, type CSSProperties } from "react";
 import { AuraPulse } from "@/components/stash/aura-pulse";
 
@@ -26,7 +25,6 @@ const fieldStyle: CSSProperties = {
 };
 
 export function RegisterForm({ venues, limit }: { venues: VenueSeat[]; limit: number }) {
-  const router = useRouter();
   const open = venues.find((venue) => venue.open);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -40,11 +38,14 @@ export function RegisterForm({ venues, limit }: { venues: VenueSeat[]; limit: nu
     e.preventDefault();
     setLoading(true);
     setError("");
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 12_000);
     try {
       const res = await fetch("/api/stash/register", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({ name, email, password, venueSlug }),
+        signal: ctrl.signal,
       });
       const raw = await res.text();
       let data: { ok?: boolean; error?: string } = {};
@@ -52,18 +53,25 @@ export function RegisterForm({ venues, limit }: { venues: VenueSeat[]; limit: nu
         data = raw ? (JSON.parse(raw) as { ok?: boolean; error?: string }) : {};
       } catch {
         setError("Сервер вернул ошибку. Обновите страницу и попробуйте снова.");
+        setLoading(false);
         return;
       }
       if (!res.ok) {
         setError(data.error || "Не удалось зарегистрироваться");
+        setLoading(false);
         return;
       }
-      router.replace("/stash");
-      router.refresh();
-    } catch {
-      setError("Не удалось связаться с сервером. Проверьте интернет и обновите страницу.");
-    } finally {
+      window.location.assign("/stash");
+    } catch (err) {
+      const aborted = err instanceof DOMException && err.name === "AbortError";
+      setError(
+        aborted
+          ? "Сервер долго не отвечает. Включите Wi‑Fi или попробуйте позже."
+          : "Не удалось связаться с сервером. Проверьте интернет и обновите страницу.",
+      );
       setLoading(false);
+    } finally {
+      clearTimeout(timer);
     }
   }
 

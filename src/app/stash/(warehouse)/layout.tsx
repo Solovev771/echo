@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { after } from "next/server";
+import { AuraPulse } from "@/components/stash/aura-pulse";
 import { StashBoot } from "@/components/stash/stash-boot";
 import { StashShell, type ShellVenue } from "@/components/stash/stash-shell";
 import { listVenuesForUser, requireUser } from "@/stash/access";
@@ -8,12 +9,15 @@ import { ensureStash } from "@/stash/ensure";
 export default function WarehouseLayout({ children }: { children: React.ReactNode }) {
   return (
     <Suspense fallback={<StashBoot />}>
-      <WarehouseFrame>{children}</WarehouseFrame>
+      <WarehouseShell>
+        {/* Page body streams separately so tab switches do not remount the whole shell. */}
+        <Suspense fallback={<AuraPulse label="Загружаю…" />}>{children}</Suspense>
+      </WarehouseShell>
     </Suspense>
   );
 }
 
-async function WarehouseFrame({ children }: { children: React.ReactNode }) {
+async function WarehouseShell({ children }: { children: React.ReactNode }) {
   await ensureStash();
   const user = await requireUser();
   const venues = user ? await listVenuesForUser(user) : [];
