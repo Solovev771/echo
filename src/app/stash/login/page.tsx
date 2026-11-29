@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { Suspense, useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { AuraPulse } from "@/components/stash/aura-pulse";
 
 const fieldStyle: CSSProperties = {
@@ -26,20 +25,18 @@ function errorFromCode(code: string | null) {
   return "";
 }
 
+/** Form must be in the first HTML paint — Suspense+useSearchParams left only the AURA boot screen. */
 export default function StashLoginPage() {
-  return (
-    <Suspense fallback={<AuraPulse label="Вход…" />}>
-      <StashLoginForm />
-    </Suspense>
-  );
-}
-
-function StashLoginForm() {
-  const search = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState(() => errorFromCode(search.get("e")));
+  const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get("e");
+    const message = errorFromCode(code);
+    if (message) setError(message);
+  }, []);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
