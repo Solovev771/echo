@@ -103,28 +103,29 @@ export function BrandTable({ venueSlug, rows }: { venueSlug: string; rows: Brand
               return (
                 <tr key={row.id} className="stash-row border-t border-white/6">
                   <td className="px-4 py-3">
-                    <Link href={href} className="block font-semibold text-[var(--aura-white)] hover:text-[#f0a65a]">
+                    <Link href={href} prefetch={false} className="block font-semibold text-[var(--aura-white)] hover:text-[#f0a65a]">
                       {row.name}
                     </Link>
                   </td>
                   <td className="px-4 py-3 text-center tabular-nums text-[var(--aura-white)]/80">
-                    <Link href={href} className="block">
+                    <Link href={href} prefetch={false} className="block">
                       {row.flavorCount || "—"}
                     </Link>
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums">
-                    <Link href={href} className="block">
+                    <Link href={href} prefetch={false} className="block">
                       {row.flavorCount ? formatGrams(row.totalGrams) : "—"}
                     </Link>
                   </td>
                   <td className="px-4 py-3 text-center">
-                    <Link href={href} className="inline-flex justify-center">
+                    <Link href={href} prefetch={false} className="inline-flex justify-center">
                       <AttentionBadge count={row.attention} />
                     </Link>
                   </td>
                   <td className="pr-4 text-right">
                     <Link
                       href={href}
+                      prefetch={false}
                       aria-label={`Открыть ${row.name}`}
                       className="inline-flex rounded-md p-1 text-[var(--aura-muted)] hover:text-[#f0a65a]"
                     >
@@ -143,6 +144,7 @@ export function BrandTable({ venueSlug, rows }: { venueSlug: string; rows: Brand
           <li key={row.id} className={i > 0 ? "border-t border-white/6" : undefined}>
             <Link
               href={`/stash/${venueSlug}/${row.id}`}
+              prefetch={false}
               className="stash-row flex min-h-14 items-center gap-3 px-4 py-3"
             >
               <span className="min-w-0 flex-1">

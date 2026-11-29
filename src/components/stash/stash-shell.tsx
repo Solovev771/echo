@@ -128,8 +128,8 @@ export function StashShell({
 
   return (
     <div className="md:grid md:min-h-dvh md:grid-cols-[15rem_minmax(0,1fr)]">
-      <aside className="hidden border-r border-white/8 bg-[#0e0d0c]/90 backdrop-blur md:flex md:h-dvh md:flex-col md:sticky md:top-0">
-        <Link href="/stash" className="flex items-center gap-3 px-5 pt-5 pb-4">
+      <aside className="hidden border-r border-white/8 bg-[#0e0d0c] md:flex md:h-dvh md:flex-col md:sticky md:top-0">
+        <Link href="/stash" prefetch={false} className="flex items-center gap-3 px-5 pt-5 pb-4">
           <AuraMark />
           <span>
             <span className="block text-sm font-semibold tracking-[0.18em]">AURA</span>
@@ -141,6 +141,7 @@ export function StashShell({
           {venue ? (
             <Link
               href="/stash"
+              prefetch={false}
               className="mb-2 flex items-center gap-1.5 text-[11px] text-[var(--aura-muted)] transition hover:text-[var(--aura-white)]"
             >
               <ArrowLeft className="size-3" aria-hidden />
@@ -209,7 +210,7 @@ export function StashShell({
       <div className="min-w-0">
         <header className="sticky top-0 z-30 border-b border-white/8 bg-[#0b0b0b] px-4 pt-[env(safe-area-inset-top)] md:hidden">
           <div className="flex h-14 items-center justify-between gap-3">
-            <Link href="/stash" className="flex items-center gap-2.5">
+            <Link href="/stash" prefetch={false} className="flex items-center gap-2.5">
               <AuraMark small />
               <span className="text-sm font-semibold tracking-[0.18em]">AURA</span>
             </Link>
@@ -231,6 +232,7 @@ export function StashShell({
                   <Link
                     key={v.slug}
                     href={`/stash/${v.slug}${suffix}`}
+                    prefetch={false}
                     role="tab"
                     aria-selected={active}
                     className={`stash-hit flex-1 rounded-lg border border-transparent px-3 py-2 text-center text-sm font-medium ${
@@ -302,6 +304,7 @@ export function StashShell({
             >
               <Link
                 href={`/stash/${venue.slug}/supplies/new`}
+                prefetch={false}
                 className="stash-hit flex h-12 items-center justify-center gap-2 rounded-xl border border-transparent bg-[var(--aura-glow)] text-base font-semibold text-black hover:brightness-110"
               >
                 <Plus className="size-5" aria-hidden />
@@ -358,7 +361,7 @@ function SheetLink({
 }) {
   return (
     <li className="border-t border-white/6 first:border-t-0">
-      <Link href={href} className="stash-hit flex min-h-14 items-center gap-3 rounded-lg border border-transparent px-3 py-2">
+      <Link href={href} prefetch={false} className="stash-hit flex min-h-14 items-center gap-3 rounded-lg border border-transparent px-3 py-2">
         <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white/8">
           <Icon className="size-4.5" aria-hidden />
         </span>
@@ -409,6 +412,7 @@ function SideLink({ href, label, icon: Icon, active, badge }: NavItem) {
     <li>
       <Link
         href={href}
+        prefetch={false}
         aria-current={active ? "page" : undefined}
         className={`stash-hit flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm ${
           active
@@ -431,6 +435,7 @@ function BottomTab({ href, label, icon: Icon, active, badge }: NavItem) {
   return (
     <Link
       href={href}
+      prefetch={false}
       aria-current={active ? "page" : undefined}
       className={`stash-hit relative flex h-16 flex-col items-center justify-center gap-1 rounded-lg border border-transparent text-[11px] font-medium ${
         active ? "text-[#f0a65a]" : "text-[var(--aura-muted)]"

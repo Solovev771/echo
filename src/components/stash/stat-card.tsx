@@ -46,11 +46,11 @@ export function StatCard({
   );
 
   const className =
-    "relative flex flex-col items-start gap-2 rounded-xl border border-white/10 bg-[#141210]/80 px-3 py-3 backdrop-blur sm:flex-row sm:items-center sm:gap-3";
+    "relative flex flex-col items-start gap-2 rounded-xl border border-white/10 bg-[#141210]/80 px-3 py-3 sm:flex-row sm:items-center sm:gap-3";
 
   if (href) {
     return (
-      <Link href={href} className={`stash-hit ${className}`}>
+      <Link href={href} prefetch={false} className={`stash-hit ${className}`}>
         {body}
       </Link>
     );

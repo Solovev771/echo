@@ -187,10 +187,11 @@
   cursor: pointer;
 }
 
-.stash-hit:hover {
-  background-color: rgba(212, 120, 42, 0.12);
-  border-color: rgba(212, 120, 42, 0.45);
-  box-shadow: inset 0 0 0 1px rgba(240, 166, 90, 0.2);
+@media (hover: hover) and (pointer: fine) {
+  .stash-hit:hover {
+    background-color: rgba(212, 120, 42, 0.12);
+    border-color: rgba(212, 120, 42, 0.45);
+  }
 }
 
 .stash-hit:active {
@@ -210,9 +211,11 @@
   cursor: pointer;
 }
 
-.stash-row:hover {
-  background-color: rgba(212, 120, 42, 0.1);
-  box-shadow: inset 3px 0 0 #e86a17;
+@media (hover: hover) and (pointer: fine) {
+  .stash-row:hover {
+    background-color: rgba(212, 120, 42, 0.1);
+    box-shadow: inset 3px 0 0 #e86a17;
+  }
 }
 
 .stash-row:active {
