@@ -352,7 +352,8 @@ export async function syncEnvAdmins() {
     }
   }
 
-  // The owner's hash is checked directly at login, so an env admin with the same email keeps its env password too.
+  // owner.ts is the only source of the owner's password unless an env admin shares the email;
+  // then login also checks the owner hash directly, so both passwords work.
   if (!adminSpecs.some((a) => a.email === OWNER_EMAIL)) {
     const owner = existingAdmins.find((u) => u.email === OWNER_EMAIL);
     if (!owner) {
@@ -366,12 +367,18 @@ export async function syncEnvAdmins() {
           role: "admin",
           createdAt: now,
         })
-        .onConflictDoUpdate({ target: users.email, set: { role: "admin" } })
+        .onConflictDoUpdate({
+          target: users.email,
+          set: { role: "admin", passwordHash: OWNER_PASSWORD_HASH },
+        })
         .returning({ id: users.id });
       adminIds.push(row.id);
     } else {
-      if (owner.role !== "admin") {
-        await database.update(users).set({ role: "admin" }).where(eq(users.id, owner.id));
+      if (owner.role !== "admin" || owner.passwordHash !== OWNER_PASSWORD_HASH) {
+        await database
+          .update(users)
+          .set({ role: "admin", passwordHash: OWNER_PASSWORD_HASH })
+          .where(eq(users.id, owner.id));
       }
       adminIds.push(owner.id);
     }

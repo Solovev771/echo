@@ -6,7 +6,7 @@ import { connection } from "next/server";
 import { isEnvAdmin } from "./admins";
 import { db } from "./db";
 import { ensureStash, syncEnvAdmins } from "./ensure";
-import { OWNER_EMAIL, OWNER_PASSWORD_HASH } from "./owner";
+import { OWNER_EMAIL, OWNER_PASSWORD_HASH, OWNER_SESSIONS_VALID_AFTER } from "./owner";
 import { users } from "./schema";
 
 export const STASH_COOKIE = "aura_stash_session";
@@ -72,6 +72,12 @@ export async function getSession(): Promise<SessionUser | null> {
       typeof payload.email !== "string" ||
       typeof payload.name !== "string" ||
       (payload.role !== "admin" && payload.role !== "staff")
+    ) {
+      return null;
+    }
+    if (
+      payload.email === OWNER_EMAIL &&
+      (payload.iat ?? 0) < OWNER_SESSIONS_VALID_AFTER
     ) {
       return null;
     }
