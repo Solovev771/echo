@@ -3,10 +3,9 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   /* config options here */
   allowedDevOrigins: ["127.0.0.1", "localhost"],
-  cacheComponents: true,
-  // Desktop sidebar keeps many stash links in view; partial prefetch pulled
-  // heavy pages (history ~350KB) and made laptops feel slower than phones.
-  partialPrefetching: false,
+  // PPR/streaming left some desktops (Yandex, filtered networks) stuck on the
+  // warehouse boot placeholder. Classic SSR sends each page in one response.
+  cacheComponents: false,
   serverExternalPackages: ["tesseract.js"],
   experimental: {
     agentUpgrade: "security",

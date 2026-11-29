@@ -1,19 +1,11 @@
-import { Suspense } from "react";
-import { AuraPulse } from "@/components/stash/aura-pulse";
 import { RegisterForm } from "@/components/stash/register-form";
 import { db } from "@/stash/db";
 import { ensureStash } from "@/stash/ensure";
 import { STAFF_PER_VENUE, staffCounts } from "@/stash/seats";
 
-export default function StashRegisterPage() {
-  return (
-    <Suspense fallback={<AuraPulse label="Открываю регистрацию…" />}>
-      <RegisterData />
-    </Suspense>
-  );
-}
+export const dynamic = "force-dynamic";
 
-async function RegisterData() {
+export default async function StashRegisterPage() {
   await ensureStash();
   const [venueRows, counts] = await Promise.all([db().query.venues.findMany(), staffCounts()]);
   const venues = venueRows.map((venue) => {

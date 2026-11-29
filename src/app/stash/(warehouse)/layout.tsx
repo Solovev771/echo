@@ -3,10 +3,7 @@ import { StashShell, type ShellVenue } from "@/components/stash/stash-shell";
 import { listVenuesForUser, requireUser } from "@/stash/access";
 import { ensureStash } from "@/stash/ensure";
 
-// Antivirus and filtering proxies on some desktops never deliver the streamed
-// part of a partially prerendered page, leaving a placeholder forever. Warehouse
-// pages are sent only once fully rendered.
-export const instant = false;
+export const dynamic = "force-dynamic";
 
 export default async function WarehouseLayout({ children }: { children: React.ReactNode }) {
   await ensureStash();

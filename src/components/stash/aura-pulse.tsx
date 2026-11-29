@@ -1,5 +1,5 @@
 /** Full-screen mark while a warehouse page is still arriving. Inline so it paints before the stylesheet. */
-export function AuraPulse({ label = "Открываю склад…" }: { label?: string }) {
+export function AuraPulse({ label = "Загружаю…" }: { label?: string }) {
   return (
     <div
       role="status"
