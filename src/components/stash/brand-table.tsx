@@ -144,7 +144,6 @@ export function BrandTable({ venueSlug, rows }: { venueSlug: string; rows: Brand
           <li key={row.id} className={i > 0 ? "border-t border-white/6" : undefined}>
             <Link
               href={`/stash/${venueSlug}/${row.id}`}
-              prefetch={false}
               className="stash-row flex min-h-14 items-center gap-3 px-4 py-3"
             >
               <span className="min-w-0 flex-1">

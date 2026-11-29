@@ -210,7 +210,7 @@ export function StashShell({
       <div className="min-w-0">
         <header className="sticky top-0 z-30 border-b border-white/8 bg-[#0b0b0b] px-4 pt-[env(safe-area-inset-top)] md:hidden">
           <div className="flex h-14 items-center justify-between gap-3">
-            <Link href="/stash" prefetch={false} className="flex items-center gap-2.5">
+            <Link href="/stash" className="flex items-center gap-2.5">
               <AuraMark small />
               <span className="text-sm font-semibold tracking-[0.18em]">AURA</span>
             </Link>
@@ -232,7 +232,6 @@ export function StashShell({
                   <Link
                     key={v.slug}
                     href={`/stash/${v.slug}${suffix}`}
-                    prefetch={false}
                     role="tab"
                     aria-selected={active}
                     className={`stash-hit flex-1 rounded-lg border border-transparent px-3 py-2 text-center text-sm font-medium ${
@@ -435,7 +434,8 @@ function BottomTab({ href, label, icon: Icon, active, badge }: NavItem) {
   return (
     <Link
       href={href}
-      prefetch={false}
+      // Phone bottom bar: keep prefetch so tab switches feel instant.
+      // Desktop sidebar links stay prefetch={false} (they were over-fetching).
       aria-current={active ? "page" : undefined}
       className={`stash-hit relative flex h-16 flex-col items-center justify-center gap-1 rounded-lg border border-transparent text-[11px] font-medium ${
         active ? "text-[#f0a65a]" : "text-[var(--aura-muted)]"

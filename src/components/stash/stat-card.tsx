@@ -50,7 +50,7 @@ export function StatCard({
 
   if (href) {
     return (
-      <Link href={href} prefetch={false} className={`stash-hit ${className}`}>
+      <Link href={href} className={`stash-hit ${className}`}>
         {body}
       </Link>
     );
