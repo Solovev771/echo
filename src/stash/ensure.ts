@@ -246,7 +246,6 @@ async function ensureColumns(
 
 async function seed() {
   const database = db();
-  const now = new Date();
 
   let allVenues = await database.query.venues.findMany();
   const missingVenues = SEED_VENUES.filter((v) => !allVenues.some((e) => e.slug === v.slug));
@@ -276,71 +275,89 @@ async function seed() {
   }
 
   await seedKorolevShelf();
+  await syncEnvAdmins();
 
+  // Staff: one point only (Медведково/Широкая ≠ Королёв/Стрекалова).
+  await isolateStaffToOneVenue();
+}
+
+/**
+ * Keep Vercel STASH_ADMIN_* passwords in sync with Turso on every cold start.
+ * Full seed is skipped when schema is current — without this, admins never update
+ * and production login stays 401 forever after the first migrate.
+ */
+export async function syncEnvAdmins() {
+  const database = db();
+  const now = new Date();
   const adminSpecs = [
     {
       email: process.env.STASH_ADMIN_EMAIL?.trim().toLowerCase(),
-      password: process.env.STASH_ADMIN_PASSWORD,
+      // `echo … | vercel env add` stores a trailing newline nobody can type at login.
+      password: process.env.STASH_ADMIN_PASSWORD?.trim(),
       name: "Админ",
     },
     {
       email: process.env.STASH_ADMIN2_EMAIL?.trim().toLowerCase(),
-      password: process.env.STASH_ADMIN2_PASSWORD,
+      password: process.env.STASH_ADMIN2_PASSWORD?.trim(),
       name: "Админ 2",
     },
   ].filter(
     (a): a is { email: string; password: string; name: string } =>
       Boolean(a.email && a.password),
   );
+  if (adminSpecs.length === 0) return;
 
-  if (adminSpecs.length > 0) {
-    const existingAdmins = await database.query.users.findMany({
-      where: inArray(
-        users.email,
-        adminSpecs.map((a) => a.email),
-      ),
-    });
+  const allVenues = await database.query.venues.findMany();
+  const existingAdmins = await database.query.users.findMany({
+    where: inArray(
+      users.email,
+      adminSpecs.map((a) => a.email),
+    ),
+  });
 
-    const adminIds: string[] = [];
-    for (const admin of adminSpecs) {
-      const user = existingAdmins.find((u) => u.email === admin.email);
-      if (!user) {
-        const userId = id("usr");
-        await database.insert(users).values({
-          id: userId,
+  const adminIds: string[] = [];
+  for (const admin of adminSpecs) {
+    const user = existingAdmins.find((u) => u.email === admin.email);
+    if (!user) {
+      const passwordHash = await hash(admin.password, 10);
+      // Parallel cold starts can race to create the same admin.
+      const [row] = await database
+        .insert(users)
+        .values({
+          id: id("usr"),
           email: admin.email,
           name: admin.name,
-          passwordHash: await hash(admin.password, 10),
+          passwordHash,
           role: "admin",
           createdAt: now,
-        });
-        adminIds.push(userId);
-        continue;
-      }
-      adminIds.push(user.id);
-      const matches = await compare(admin.password, user.passwordHash);
-      if (!matches || user.role !== "admin") {
-        await database
-          .update(users)
-          .set({
-            passwordHash: await hash(admin.password, 10),
-            role: "admin",
-            name: admin.name,
-          })
-          .where(eq(users.id, user.id));
-      }
+        })
+        .onConflictDoUpdate({
+          target: users.email,
+          set: { passwordHash, role: "admin", name: admin.name },
+        })
+        .returning({ id: users.id });
+      adminIds.push(row.id);
+      continue;
     }
-
-    const rows = adminIds.flatMap((userId) =>
-      allVenues.map((venue) => ({ id: id("mem"), userId, venueId: venue.id })),
-    );
-    if (rows.length > 0) {
-      await database.insert(memberships).values(rows).onConflictDoNothing();
+    adminIds.push(user.id);
+    const matches = await compare(admin.password, user.passwordHash);
+    if (!matches || user.role !== "admin") {
+      await database
+        .update(users)
+        .set({
+          passwordHash: await hash(admin.password, 10),
+          role: "admin",
+          name: admin.name,
+        })
+        .where(eq(users.id, user.id));
     }
   }
 
-  // Staff: one point only (Медведково/Широкая ≠ Королёв/Стрекалова).
-  await isolateStaffToOneVenue();
+  if (allVenues.length === 0 || adminIds.length === 0) return;
+  const rows = adminIds.flatMap((userId) =>
+    allVenues.map((venue) => ({ id: id("mem"), userId, venueId: venue.id })),
+  );
+  await database.insert(memberships).values(rows).onConflictDoNothing();
 }
 
 /** Drop extra venue memberships so a staff account cannot see both points. */
@@ -372,8 +389,11 @@ export async function ensureStash() {
   if (!ready) {
     ready = (async () => {
       try {
-        // Warm path: one meta read. Do not re-scan memberships on every cold start.
-        if (await schemaIsCurrent()) return;
+        // Warm path: skip heavy migrate/seed, but always re-sync env admins.
+        if (await schemaIsCurrent()) {
+          await syncEnvAdmins();
+          return;
+        }
         await migrate();
         // Mark current BEFORE seed so parallel cold starts do not all re-migrate
         // and pile onto Turso while Королёв shelf inserts are still running.

@@ -4,7 +4,7 @@ import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { db } from "./db";
-import { ensureStash } from "./ensure";
+import { ensureStash, syncEnvAdmins } from "./ensure";
 import { users } from "./schema";
 
 export const STASH_COOKIE = "aura_stash_session";
@@ -87,6 +87,9 @@ export async function getSession(): Promise<SessionUser | null> {
 export async function login(email: string, password: string) {
   await connection();
   await ensureStash();
+  // Env admins must match Turso even when schema was already current
+  // (warm ensureStash used to skip seed and left production on old hashes).
+  await syncEnvAdmins();
   const user = await db().query.users.findFirst({
     where: eq(users.email, email.toLowerCase().trim()),
   });
