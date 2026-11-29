@@ -205,6 +205,10 @@ export default function StashLoginPage() {
             <a href="https://echo-inky-chi.vercel.app/stash/login" style={{ color: "#d4782a" }}>
               запасной вход
             </a>
+            . Нет доступа админа? Создайте вход сотрудника:{" "}
+            <Link href="/stash/register" style={{ color: "#d4782a" }}>
+              регистрация
+            </Link>
             .
           </p>
         </form>
