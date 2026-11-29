@@ -140,6 +140,19 @@
   background: var(--aura-line);
 }
 
+@keyframes aura-nav-progress {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+
+.aura-nav-progress {
+  animation: aura-nav-progress 1.1s ease-in-out infinite;
+}
+
 @keyframes rise-in {
   from {
     opacity: 0;

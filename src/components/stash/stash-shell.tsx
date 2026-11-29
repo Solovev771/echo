@@ -21,6 +21,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { AuraDialog } from "@/components/stash/kit";
+import { NavProgress } from "@/components/stash/nav-progress";
 import { shortVenueName } from "@/stash/stock-level";
 
 export type ShellVenue = {
@@ -131,6 +132,7 @@ export function StashShell({
 
   return (
     <div className="md:grid md:min-h-dvh md:grid-cols-[15rem_minmax(0,1fr)]">
+      <NavProgress />
       <aside className="hidden border-r border-white/8 bg-[#0e0d0c] md:flex md:h-dvh md:flex-col md:sticky md:top-0">
         <Link href="/stash" prefetch={false} className="flex items-center gap-3 px-5 pt-5 pb-4">
           <AuraMark />
