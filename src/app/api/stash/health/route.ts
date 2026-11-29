@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { NextResponse } from "next/server";
-import { ensureStash, syncEnvAdmins } from "@/stash/ensure";
+import { ensureStash } from "@/stash/ensure";
 import { raw } from "@/stash/db";
 
 /**
@@ -11,7 +11,6 @@ export async function GET() {
   await connection();
   try {
     await ensureStash();
-    await syncEnvAdmins();
     const adminsConfigured = Boolean(
       process.env.STASH_ADMIN_EMAIL?.trim() && process.env.STASH_ADMIN_PASSWORD?.trim(),
     );
