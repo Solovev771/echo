@@ -169,10 +169,6 @@ async function migrate() {
     "CREATE UNIQUE INDEX IF NOT EXISTS line_brand_name ON lines(brand_id, name)",
   );
 
-  await sql.execute("DROP INDEX IF EXISTS flavor_brand_name");
-  await sql.execute(
-    "CREATE UNIQUE INDEX IF NOT EXISTS flavor_position ON flavors(brand_id, line_id, name, pack_grams)",
-  );
   // Cover brand / venue filters that the unique composites do not lead with.
   await sql.execute("CREATE INDEX IF NOT EXISTS flavors_brand ON flavors(brand_id)");
   await sql.execute("CREATE INDEX IF NOT EXISTS stock_venue ON stock(venue_id)");
@@ -196,6 +192,12 @@ async function migrate() {
     ["supplies", "approved_by_id", "TEXT"],
     ["supplies", "approved_by_name", "TEXT"],
   ]);
+
+  // Needs line_id and pack_grams from ensureColumns on a fresh database.
+  await sql.execute("DROP INDEX IF EXISTS flavor_brand_name");
+  await sql.execute(
+    "CREATE UNIQUE INDEX IF NOT EXISTS flavor_position ON flavors(brand_id, line_id, name, pack_grams)",
+  );
 
   await sql.execute(`CREATE TABLE IF NOT EXISTS mixes (
     id TEXT PRIMARY KEY,
