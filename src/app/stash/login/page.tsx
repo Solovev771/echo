@@ -140,6 +140,13 @@ export default function StashLoginPage() {
             Зарегистрироваться
           </Link>
         </p>
+        <p style={{ margin: 0, textAlign: "center", fontSize: 12, color: "#a8a8a8", lineHeight: 1.45 }}>
+          С телефона лучше по Wi‑Fi. Если домен не открывается —{" "}
+          <a href="https://echo-inky-chi.vercel.app/stash/login" style={{ color: "#d4782a" }}>
+            запасной вход
+          </a>
+          .
+        </p>
       </form>
     </div>
     </div>

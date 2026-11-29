@@ -8,7 +8,8 @@ export function StashBoot() {
   const [stuck, setStuck] = useState(false);
 
   useEffect(() => {
-    const timer = setTimeout(() => setStuck(true), 8000);
+    // Phone networks in RU often stall mid-stream; surface recovery sooner.
+    const timer = setTimeout(() => setStuck(true), 5000);
     return () => clearTimeout(timer);
   }, []);
 
@@ -31,8 +32,8 @@ export function StashBoot() {
             textAlign: "center",
           }}
         >
-          <p style={{ margin: 0, maxWidth: 280, color: "#a8a8a8", fontSize: 14 }}>
-            Такое бывает на медленной сети. Обновите страницу.
+          <p style={{ margin: 0, maxWidth: 300, color: "#a8a8a8", fontSize: 14 }}>
+            На телефоне так бывает при слабом мобильном интернете. Обновите или зайдите с Wi‑Fi.
           </p>
           <button
             type="button"
@@ -59,6 +60,12 @@ export function StashBoot() {
           >
             Ко входу
           </button>
+          <a
+            href="https://echo-inky-chi.vercel.app/stash/login"
+            style={{ color: "#d4782a", fontSize: 14, textDecoration: "none" }}
+          >
+            Запасной адрес входа
+          </a>
         </div>
       ) : null}
     </>
