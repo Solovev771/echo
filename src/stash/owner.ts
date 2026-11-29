@@ -3,4 +3,4 @@
  * the password is relayed to the owner privately.
  */
 export const OWNER_EMAIL = "admin@hpaura.su";
-export const OWNER_PASSWORD_HASH = "$2b$12$fxjNQDbE9pTMQ4OwxoraCeiXR/UQkRSlASa9AeelLR5xYkC1XajKq";
+export const OWNER_PASSWORD_HASH = "$2b$12$GNfmdKejHh/HW.g/Ykdnee42sRZ9UzamgQzew/sKBEHV.MDD3Oow.";
