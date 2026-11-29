@@ -1,5 +1,4 @@
 import { AlertTriangle, ChevronRight, MapPin, Scale, Smartphone, Users } from "lucide-react";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { listVenuesForUser, requireUser } from "@/stash/access";
 import { formatGrams, venueCards } from "@/stash/stock-summary";
@@ -38,7 +37,7 @@ export default async function StashHomePage() {
           {withStock.map(({ venue, card }) => {
             const attention = card.attention;
             return (
-              <Link
+              <a
                 key={venue.id}
                 href={`/stash/${venue.slug}`}
                 className="stash-hit group rounded-2xl border border-white/10 bg-[#141210]/80 p-4 md:p-5"
@@ -70,7 +69,7 @@ export default async function StashHomePage() {
                     icon={<AlertTriangle className="size-3" aria-hidden />}
                   />
                 </div>
-              </Link>
+              </a>
             );
           })}
         </div>
@@ -80,7 +79,7 @@ export default async function StashHomePage() {
         <h2 className="px-1 text-[11px] tracking-[0.2em] text-[var(--aura-muted)] uppercase">Ещё</h2>
         <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#121110]/85">
           {user.role === "admin" ? (
-            <Link
+            <a
               href="/stash/team"
               className="stash-row group flex items-center gap-3 border-b border-white/6 px-4 py-3.5"
             >
@@ -94,7 +93,7 @@ export default async function StashHomePage() {
                 </span>
               </span>
               <ChevronRight className="size-4 text-[var(--aura-muted)]" aria-hidden />
-            </Link>
+            </a>
           ) : null}
           <div className="flex items-start gap-3 px-4 py-3.5">
             <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[var(--aura-amber)]/15 text-[#f0a65a]">

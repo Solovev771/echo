@@ -1,7 +1,6 @@
 "use client";
 
 import { ArrowDown, ArrowUp, ChevronRight, Search, X } from "lucide-react";
-import Link from "next/link";
 import { useMemo, useState } from "react";
 import { formatGrams } from "@/stash/stock-level";
 
@@ -103,34 +102,33 @@ export function BrandTable({ venueSlug, rows }: { venueSlug: string; rows: Brand
               return (
                 <tr key={row.id} className="stash-row border-t border-white/6">
                   <td className="px-4 py-3">
-                    <Link href={href} prefetch={false} className="block font-semibold text-[var(--aura-white)] hover:text-[#f0a65a]">
+                    <a href={href} className="block font-semibold text-[var(--aura-white)] hover:text-[#f0a65a]">
                       {row.name}
-                    </Link>
+                    </a>
                   </td>
                   <td className="px-4 py-3 text-center tabular-nums text-[var(--aura-white)]/80">
-                    <Link href={href} prefetch={false} className="block">
+                    <a href={href} className="block">
                       {row.flavorCount || "—"}
-                    </Link>
+                    </a>
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums">
-                    <Link href={href} prefetch={false} className="block">
+                    <a href={href} className="block">
                       {row.flavorCount ? formatGrams(row.totalGrams) : "—"}
-                    </Link>
+                    </a>
                   </td>
                   <td className="px-4 py-3 text-center">
-                    <Link href={href} prefetch={false} className="inline-flex justify-center">
+                    <a href={href} className="inline-flex justify-center">
                       <AttentionBadge count={row.attention} />
-                    </Link>
+                    </a>
                   </td>
                   <td className="pr-4 text-right">
-                    <Link
+                    <a
                       href={href}
-                      prefetch={false}
                       aria-label={`Открыть ${row.name}`}
                       className="inline-flex rounded-md p-1 text-[var(--aura-muted)] hover:text-[#f0a65a]"
                     >
                       <ChevronRight className="size-4" />
-                    </Link>
+                    </a>
                   </td>
                 </tr>
               );
@@ -142,7 +140,7 @@ export function BrandTable({ venueSlug, rows }: { venueSlug: string; rows: Brand
       <ul className="md:hidden">
         {visible.map((row, i) => (
           <li key={row.id} className={i > 0 ? "border-t border-white/6" : undefined}>
-            <Link
+            <a
               href={`/stash/${venueSlug}/${row.id}`}
               className="stash-row flex min-h-14 items-center gap-3 px-4 py-3"
             >
@@ -156,7 +154,7 @@ export function BrandTable({ venueSlug, rows }: { venueSlug: string; rows: Brand
               </span>
               {row.attention > 0 ? <AttentionBadge count={row.attention} /> : null}
               <ChevronRight className="size-4 shrink-0 text-[var(--aura-muted)]" aria-hidden />
-            </Link>
+            </a>
           </li>
         ))}
       </ul>

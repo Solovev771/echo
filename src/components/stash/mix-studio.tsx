@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { stashFetch } from "@/stash/client-fetch";
 import { useState } from "react";
 
 export type MixCard = {
@@ -36,7 +36,6 @@ export function MixStudio({
   mixPublish: boolean;
   mixes: MixCard[];
 }) {
-  const router = useRouter();
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [auto, setAuto] = useState(mixAuto);
@@ -46,7 +45,7 @@ export function MixStudio({
     setBusy(key);
     setError("");
     try {
-      const res = await fetch("/api/stash/mixes", {
+      const res = await stashFetch("/api/stash/mixes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ venueSlug, ...body }),
@@ -56,7 +55,7 @@ export function MixStudio({
         setError(data?.error || "Не получилось");
         return;
       }
-      router.refresh();
+      window.location.reload();
     } catch {
       setError("Нет связи с сервером");
     } finally {
@@ -71,7 +70,7 @@ export function MixStudio({
     setBusy("settings");
     setError("");
     try {
-      const res = await fetch("/api/stash/mixes", {
+      const res = await stashFetch("/api/stash/mixes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -88,7 +87,7 @@ export function MixStudio({
         setError(data?.error || "Не получилось сохранить");
         return;
       }
-      router.refresh();
+      window.location.reload();
     } catch {
       setAuto(previous.auto);
       setPublish(previous.publish);

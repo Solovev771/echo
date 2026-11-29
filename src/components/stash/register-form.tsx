@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { stashFetch } from "@/stash/client-fetch";
 import { useState, type CSSProperties } from "react";
 import { AuraPulse } from "@/components/stash/aura-pulse";
 
@@ -41,7 +41,7 @@ export function RegisterForm({ venues, limit }: { venues: VenueSeat[]; limit: nu
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 12_000);
     try {
-      const res = await fetch("/api/stash/register", {
+      const res = await stashFetch("/api/stash/register", {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({ name, email, password, venueSlug }),
@@ -178,9 +178,9 @@ export function RegisterForm({ venues, limit }: { venues: VenueSeat[]; limit: nu
             {loading ? "Создаю…" : "Зарегистрироваться"}
           </button>
           <p style={{ margin: 0, textAlign: "center", fontSize: 14 }}>
-            <Link href="/stash/login" style={{ color: "#d4782a" }}>
+            <a href="/stash/login" style={{ color: "#d4782a" }}>
               Уже есть вход
-            </Link>
+            </a>
           </p>
         </form>
       </div>

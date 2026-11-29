@@ -1,7 +1,6 @@
 "use client";
 
 import { KeyRound, MoreHorizontal, Pencil, Shield, Trash2, UserPlus } from "lucide-react";
-import Link from "next/link";
 import { useState } from "react";
 import {
   AuraDialog,
@@ -116,13 +115,13 @@ export function TeamManager({ members, venues }: { members: TeamMember[]; venues
                     ))
                   )}
                   {(m.role === "admin" ? venues : venues.filter((v) => m.venueIds.includes(v.id))).map((v) => (
-                    <Link
+                    <a
                       key={`${m.id}-${v.id}`}
                       href={`/stash/${v.slug}/history?user=${m.id}`}
                       className="rounded-md bg-white/8 px-2 py-0.5 text-[11px] text-[#f0a65a]"
                     >
                       Журнал · {v.name}
-                    </Link>
+                    </a>
                   ))}
                 </div>
               </div>

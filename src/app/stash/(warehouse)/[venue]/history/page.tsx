@@ -9,7 +9,6 @@ import {
   Truck,
   type LucideIcon,
 } from "lucide-react";
-import Link from "next/link";
 import { requireVenueAccess } from "@/stash/access";
 import { loadMovementPeople, loadMovements, type MovementRow } from "@/stash/movements";
 import type { MovementKind } from "@/stash/schema";
@@ -112,10 +111,9 @@ export default async function HistoryPage({
         {FILTERS.map((f) => {
           const active = f.key === filter.key;
           return (
-            <Link
+            <a
               key={f.key}
               href={historyHref(slug, { kind: f.key, user: userId })}
-              prefetch={false}
               aria-current={active ? "page" : undefined}
               className={`stash-hit flex h-10 shrink-0 items-center rounded-full border border-transparent px-4 text-sm md:h-9 ${
                 active
@@ -124,16 +122,15 @@ export default async function HistoryPage({
               }`}
             >
               {f.label}
-            </Link>
+            </a>
           );
         })}
       </nav>
 
       {people.length > 0 ? (
         <nav className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0" aria-label="Кто менял">
-          <Link
+          <a
             href={historyHref(slug, { kind: filter.key })}
-            prefetch={false}
             aria-current={userId ? undefined : "page"}
             className={`stash-hit flex h-10 shrink-0 items-center rounded-full border border-transparent px-4 text-sm md:h-9 ${
               userId
@@ -142,14 +139,13 @@ export default async function HistoryPage({
             }`}
           >
             Все люди
-          </Link>
+          </a>
           {people.map((personRow) => {
             const active = personRow.id === userId;
             return (
-              <Link
+              <a
                 key={personRow.id}
                 href={historyHref(slug, { kind: filter.key, user: personRow.id })}
-                prefetch={false}
                 aria-current={active ? "page" : undefined}
                 className={`stash-hit flex h-10 shrink-0 items-center rounded-full border border-transparent px-4 text-sm md:h-9 ${
                   active
@@ -158,7 +154,7 @@ export default async function HistoryPage({
                 }`}
               >
                 {personRow.name}
-              </Link>
+              </a>
             );
           })}
         </nav>
@@ -256,14 +252,13 @@ function MovementItem({ row, first, slug }: { row: MovementRow; first: boolean; 
           </div>
         </div>
         {row.supplyId ? (
-          <Link
+          <a
             href={`/stash/${slug}/supplies/${row.supplyId}`}
-            prefetch={false}
             className="mt-1.5 inline-flex h-7 max-w-full items-center gap-1 rounded-md bg-emerald-500/12 px-2 text-[11px] font-medium text-emerald-300 ring-1 ring-inset ring-emerald-400/20 transition hover:bg-emerald-500/20"
           >
             <Truck className="size-3 shrink-0" aria-hidden />
             <span className="truncate">{row.note || "Поставка"}</span>
-          </Link>
+          </a>
         ) : row.note ? (
           <p className="mt-1 text-xs text-[var(--aura-white)]/70 italic">«{row.note}»</p>
         ) : null}

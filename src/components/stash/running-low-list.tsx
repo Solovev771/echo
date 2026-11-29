@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { stashFetch } from "@/stash/client-fetch";
 import { useMemo, useState } from "react";
 import { StockBadge, StockStepper, useStockAdjust } from "@/components/stash/stock-controls";
 import type { RunningLowKind, RunningLowRow } from "@/stash/stock-summary";
@@ -55,7 +55,7 @@ export function RunningLowList({
     setFetching(true);
     setError("");
     try {
-      const res = await fetch(
+      const res = await stashFetch(
         `/api/stash/running-low?venue=${encodeURIComponent(venueSlug)}&kind=${kind}&offset=${loaded}&limit=${PAGE}`,
       );
       const data = (await res.json().catch(() => null)) as
@@ -106,13 +106,12 @@ export function RunningLowList({
         {groups.map((group, gi) => (
           <li key={group.brandId} className={gi > 0 ? "border-t border-white/10" : ""}>
             <div className="flex items-center justify-between gap-2 bg-white/[0.03] px-4 py-2">
-              <Link
+              <a
                 href={`/stash/${venueSlug}/${group.brandId}`}
-                prefetch={false}
                 className="stash-hit -mx-1 truncate rounded-md border border-transparent px-1 text-[11px] font-semibold tracking-[0.12em] text-[#f0a65a] uppercase"
               >
                 {group.brandName}
-              </Link>
+              </a>
               <span className="text-[11px] text-[var(--aura-muted)] tabular-nums">{group.rows.length}</span>
             </div>
             <ul>

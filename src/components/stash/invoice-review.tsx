@@ -1,5 +1,6 @@
 "use client";
 
+import { stashFetch } from "@/stash/client-fetch";
 import { useState } from "react";
 import { Check, X } from "lucide-react";
 import { ErrorText, inputClass, PrimaryButton, SecondaryButton } from "@/components/stash/kit";
@@ -73,7 +74,7 @@ export function InvoiceReview({
     setCreating(row.id);
     setError("");
     try {
-      const res = await fetch("/api/stash/brands", {
+      const res = await stashFetch("/api/stash/brands", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name }),

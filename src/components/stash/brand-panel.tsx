@@ -1,7 +1,7 @@
 "use client";
 
+import { stashFetch } from "@/stash/client-fetch";
 import { Plus } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { SearchInput } from "@/components/stash/brand-table";
 import { FlavorControls, PackPicker } from "@/components/stash/flavor-actions";
@@ -39,7 +39,6 @@ export function BrandPanel({
   initialFlavors: FlavorRow[];
   lowGrams: number;
 }) {
-  const router = useRouter();
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [name, setName] = useState("");
@@ -97,7 +96,7 @@ export function BrandPanel({
     setAdding(true);
     setAddError("");
     try {
-      const res = await fetch("/api/stash/flavors", {
+      const res = await stashFetch("/api/stash/flavors", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -116,7 +115,7 @@ export function BrandPanel({
       }
       setName("");
       setPrice("");
-      router.refresh();
+      window.location.reload();
     } catch {
       setAddError("Нет связи с сервером");
     } finally {

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { ChevronRight, type LucideIcon } from "lucide-react";
 
 const TONES = {
@@ -50,9 +49,9 @@ export function StatCard({
 
   if (href) {
     return (
-      <Link href={href} className={`stash-hit ${className}`}>
+      <a href={href} className={`stash-hit ${className}`}>
         {body}
-      </Link>
+      </a>
     );
   }
   return <div className={className}>{body}</div>;

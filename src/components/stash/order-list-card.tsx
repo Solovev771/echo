@@ -1,5 +1,6 @@
 "use client";
 
+import { stashFetch } from "@/stash/client-fetch";
 import { Check, Copy, Download, Loader2 } from "lucide-react";
 import { useState } from "react";
 
@@ -18,7 +19,7 @@ export function OrderListCard({
   const [preview, setPreview] = useState<string | null>(null);
 
   async function loadText() {
-    const res = await fetch(`/api/stash/order-list?venue=${encodeURIComponent(venueSlug)}`);
+    const res = await stashFetch(`/api/stash/order-list?venue=${encodeURIComponent(venueSlug)}`);
     if (!res.ok) throw new Error("Не удалось получить список");
     return res.text();
   }

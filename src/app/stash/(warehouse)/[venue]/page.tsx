@@ -1,5 +1,4 @@
 import { AlertTriangle, ClipboardCheck, ClipboardList, Layers, Package, Plus, Scale } from "lucide-react";
-import Link from "next/link";
 import { AddBrandButton } from "@/components/stash/brand-admin";
 import { BrandTable, type BrandRow } from "@/components/stash/brand-table";
 import { StatCard } from "@/components/stash/stat-card";
@@ -75,27 +74,27 @@ export default async function VenueBrandsPage({
           <h1 className="text-2xl font-semibold md:text-3xl">Склад</h1>
           <div className="flex flex-wrap gap-2">
             {user.role === "admin" ? <AddBrandButton venueSlug={venue.slug} /> : null}
-            <Link
+            <a
               href={`/stash/${venue.slug}/inventory`}
               className="stash-hit flex h-11 items-center gap-1.5 rounded-xl border border-white/12 bg-white/5 px-4 text-sm font-semibold md:h-10"
             >
               <ClipboardCheck className="size-4" aria-hidden />
               Инвентаризация
-            </Link>
-            <Link
+            </a>
+            <a
               href={`/stash/${venue.slug}/low#zakaz`}
               className="stash-hit flex h-11 items-center gap-1.5 rounded-xl border border-white/12 bg-white/5 px-4 text-sm font-semibold md:h-10"
             >
               <ClipboardList className="size-4" aria-hidden />
               Список на заказ
-            </Link>
-            <Link
+            </a>
+            <a
               href={`/stash/${venue.slug}/supplies/new`}
               className="stash-hit flex h-11 items-center gap-1.5 rounded-xl border border-transparent bg-[var(--aura-glow)] px-4 text-sm font-semibold text-black hover:brightness-110 md:h-10"
             >
               <Plus className="size-4" aria-hidden />
               Поставка
-            </Link>
+            </a>
           </div>
         </div>
         <p className="mt-1 text-sm text-[var(--aura-muted)]">

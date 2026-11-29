@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { stashFetch } from "@/stash/client-fetch";
 import { useState } from "react";
 import { AuraPulse } from "@/components/stash/aura-pulse";
 import { LOW_STOCK_OPTIONS, type LowStockGrams } from "@/stash/stock-level";
@@ -12,7 +12,6 @@ export function LowThresholdSwitch({
   venueSlug: string;
   value: LowStockGrams;
 }) {
-  const router = useRouter();
   const [current, setCurrent] = useState(value);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -24,7 +23,7 @@ export function LowThresholdSwitch({
     const previous = current;
     setCurrent(next);
     try {
-      const res = await fetch("/api/stash/low-threshold", {
+      const res = await stashFetch("/api/stash/low-threshold", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ venueSlug, lowGrams: next }),
@@ -34,7 +33,7 @@ export function LowThresholdSwitch({
         setError("Не удалось сохранить");
         return;
       }
-      router.refresh();
+      window.location.reload();
     } catch {
       setCurrent(previous);
       setError("Нет связи с сервером");

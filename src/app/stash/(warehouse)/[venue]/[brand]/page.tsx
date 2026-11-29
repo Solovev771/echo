@@ -1,5 +1,4 @@
 import { AlertTriangle, ArrowLeft, ChevronLeft, ChevronRight, Package, Scale } from "lucide-react";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { BrandMenu } from "@/components/stash/brand-admin";
 import { BrandPanel } from "@/components/stash/brand-panel";
@@ -79,13 +78,13 @@ export default async function BrandPage({
     <div className="space-y-5 md:space-y-6">
       <header className="space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <Link
+          <a
             href={`/stash/${slug}`}
             className="-ml-2 flex h-11 items-center gap-1.5 rounded-lg px-2 text-sm text-[var(--aura-muted)] transition hover:text-[var(--aura-white)] md:h-9"
           >
             <ArrowLeft className="size-4" aria-hidden />
             Склад
-          </Link>
+          </a>
           <div className="flex gap-1.5">
             {user.role === "admin" ? (
               <BrandMenu
@@ -144,8 +143,8 @@ function BrandArrow({
     );
   }
   return (
-    <Link href={href} aria-label={label} title={label} className={`stash-hit ${base}`}>
+    <a href={href} aria-label={label} title={label} className={`stash-hit ${base}`}>
       {children}
-    </Link>
+    </a>
   );
 }

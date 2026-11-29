@@ -96,18 +96,19 @@ export function InventoryForm({ venueSlug, rows }: { venueSlug: string; rows: In
     setError("");
     try {
       const next = new Map(current);
+      const { stashJson } = await import("@/stash/client-fetch");
       for (let i = 0; i < changes.list.length; i += BATCH) {
-        const res = await fetch("/api/stash/inventory", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ venueSlug, counts: changes.list.slice(i, i + BATCH) }),
-        });
-        const data = (await res.json().catch(() => ({}))) as {
-          error?: string;
-          saved?: Record<string, number>;
-        };
-        if (!res.ok) throw new Error(data.error || "Не получилось сохранить");
-        for (const [id, grams] of Object.entries(data.saved ?? {})) next.set(id, grams);
+        const result = await stashJson<{ error?: string; saved?: Record<string, number> }>(
+          "/api/stash/inventory",
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ venueSlug, counts: changes.list.slice(i, i + BATCH) }),
+          },
+          30_000,
+        );
+        if (!result.ok) throw new Error(result.error);
+        for (const [id, grams] of Object.entries(result.data.saved ?? {})) next.set(id, grams);
       }
       setCurrent(next);
       setSavedCount(changes.list.length);

@@ -1,7 +1,7 @@
 "use client";
 
+import { stashFetch } from "@/stash/client-fetch";
 import { MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   AuraDialog,
@@ -81,7 +81,6 @@ function BrandNameDialog({
 }
 
 export function AddBrandButton({ venueSlug }: { venueSlug: string }) {
-  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [key, setKey] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -91,7 +90,7 @@ export function AddBrandButton({ venueSlug }: { venueSlug: string }) {
     setBusy(true);
     setError("");
     try {
-      const res = await fetch("/api/stash/brands", {
+      const res = await stashFetch("/api/stash/brands", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name }),
@@ -102,7 +101,7 @@ export function AddBrandButton({ venueSlug }: { venueSlug: string }) {
         return;
       }
       setOpen(false);
-      router.push(`/stash/${venueSlug}/${data.id}`);
+      window.location.assign(`/stash/${venueSlug}/${data.id}`);
     } catch {
       setError("Нет связи с сервером");
     } finally {
@@ -150,7 +149,6 @@ export function BrandMenu({
   brand: { id: string; name: string };
   flavorCount: number;
 }) {
-  const router = useRouter();
   const [dialog, setDialog] = useState<"rename" | "delete" | null>(null);
   const { call, busy, error, setError } = useApi();
 
@@ -169,7 +167,7 @@ export function BrandMenu({
   async function remove() {
     if (await call("/api/stash/brands", "DELETE", { brandId: brand.id })) {
       setDialog(null);
-      router.replace(`/stash/${venueSlug}`);
+      window.location.assign(`/stash/${venueSlug}`);
     }
   }
 

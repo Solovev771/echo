@@ -1,7 +1,7 @@
 "use client";
 
+import { stashFetch } from "@/stash/client-fetch";
 import { CheckCircle2 } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AuraDialog, ErrorText, PrimaryButton, SecondaryButton } from "@/components/stash/kit";
 import { formatGrams } from "@/stash/stock-level";
@@ -19,7 +19,6 @@ export function SupplyApprove({
   lineCount: number;
   submittedBy: string;
 }) {
-  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -28,7 +27,7 @@ export function SupplyApprove({
     setBusy(true);
     setError("");
     try {
-      const res = await fetch("/api/stash/supplies/approve", {
+      const res = await stashFetch("/api/stash/supplies/approve", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ venueSlug, supplyId }),
@@ -39,8 +38,8 @@ export function SupplyApprove({
         return;
       }
       setOpen(false);
-      router.replace(`/stash/${venueSlug}/supplies/${supplyId}?done=1`);
-      router.refresh();
+      window.location.assign(`/stash/${venueSlug}/supplies/${supplyId}?done=1`);
+      window.location.reload();
     } catch {
       setError("Нет связи с сервером");
     } finally {

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import type { CSSProperties } from "react";
 
 export const dynamic = "force-dynamic";
@@ -134,9 +133,9 @@ export default async function StashLoginPage({
           Войти
         </button>
         <p style={{ margin: 0, textAlign: "center", fontSize: 14 }}>
-          <Link href="/stash/register" style={{ color: "#d4782a" }}>
+          <a href="/stash/register" style={{ color: "#d4782a" }}>
             Зарегистрироваться
-          </Link>
+          </a>
         </p>
         <p style={{ margin: 0, textAlign: "center", fontSize: 12, color: "#a8a8a8", lineHeight: 1.45 }}>
           С телефона лучше по Wi‑Fi. Если домен не открывается —{" "}
@@ -144,9 +143,9 @@ export default async function StashLoginPage({
             запасной вход
           </a>
           . Нет доступа админа? Создайте вход сотрудника:{" "}
-          <Link href="/stash/register" style={{ color: "#d4782a" }}>
+          <a href="/stash/register" style={{ color: "#d4782a" }}>
             регистрация
-          </Link>
+          </a>
           .
         </p>
       </form>

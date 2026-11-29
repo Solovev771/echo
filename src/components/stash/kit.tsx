@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   Dialog,
@@ -108,7 +107,6 @@ export const menuDangerClass = `${menuItemClass} text-red-300 focus:bg-red-500/1
 
 /** JSON request that refreshes server data on success. */
 export function useApi() {
-  const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -120,17 +118,18 @@ export function useApi() {
     setBusy(true);
     setError("");
     try {
-      const res = await fetch(url, {
+      const { stashJson } = await import("@/stash/client-fetch");
+      const result = await stashJson<{ error?: string }>(url, {
         method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) {
-        setError(data.error || "Не получилось, попробуйте ещё раз");
+      if (!result.ok) {
+        setError(result.error);
         return false;
       }
-      router.refresh();
+      // Full reload — soft router.refresh() often stalls on desktop after a write.
+      window.location.reload();
       return true;
     } catch {
       setError("Нет связи с сервером");

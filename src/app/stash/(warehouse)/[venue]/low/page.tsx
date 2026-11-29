@@ -1,5 +1,4 @@
 import { CheckCircle2 } from "lucide-react";
-import Link from "next/link";
 import { LowThresholdSwitch } from "@/components/stash/low-threshold";
 import { OrderListCard } from "@/components/stash/order-list-card";
 import { RunningLowList } from "@/components/stash/running-low-list";
@@ -51,12 +50,12 @@ export default async function RunningLowPage({
           <p className="max-w-xs text-sm text-[var(--aura-muted)]">
             Ни один аромат не опустился ниже {lowGrams} г.
           </p>
-          <Link
+          <a
             href={`/stash/${venue.slug}`}
             className="mt-2 rounded-xl bg-white/8 px-4 py-2.5 text-sm transition hover:bg-white/12"
           >
             К складу
-          </Link>
+          </a>
         </div>
       ) : (
         <div className="space-y-4">

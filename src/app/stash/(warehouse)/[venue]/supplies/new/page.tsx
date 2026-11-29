@@ -1,5 +1,4 @@
 import { ArrowLeft } from "lucide-react";
-import Link from "next/link";
 import { SupplyForm } from "@/components/stash/supply-form";
 import { requireVenueAccess } from "@/stash/access";
 import { raw } from "@/stash/db";
@@ -35,13 +34,13 @@ export default async function NewSupplyPage({
   return (
     <div className="max-w-3xl space-y-5 md:space-y-6">
       <header>
-        <Link
+        <a
           href={`/stash/${slug}/supplies`}
           className="-ml-2 mb-2 flex h-9 w-fit items-center gap-1.5 rounded-lg px-2 text-sm text-[var(--aura-muted)] transition hover:text-[var(--aura-white)]"
         >
           <ArrowLeft className="size-4" aria-hidden />
           Поставки
-        </Link>
+        </a>
         <p className="text-[11px] tracking-[0.28em] text-[#f0a65a] uppercase">{venue.name}</p>
         <h1 className="mt-1 text-2xl font-semibold md:text-3xl">Новая поставка</h1>
         <p className="mt-1 text-sm text-[var(--aura-muted)]">

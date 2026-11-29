@@ -1,7 +1,7 @@
 "use client";
 
+import { stashFetch } from "@/stash/client-fetch";
 import { Camera, Check, FileUp, PackageCheck, Plus, Search, Sparkles, Trash2, X } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AuraDialog,
@@ -116,7 +116,6 @@ export function SupplyForm({
   flavors: Flavor[];
   canCreateBrand: boolean;
 }) {
-  const router = useRouter();
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [restored, setRestored] = useState(false);
   const [extraBrands, setExtraBrands] = useState<Brand[]>([]);
@@ -273,7 +272,7 @@ export function SupplyForm({
       setBusy(true);
       setError("");
       try {
-        const res = await fetch("/api/stash/flavors", {
+        const res = await stashFetch("/api/stash/flavors", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -356,11 +355,11 @@ export function SupplyForm({
     try {
       const images = await filesToJpegs(list);
       setReading("sheet");
-      const res = await fetch("/api/stash/supplies/read", {
+      const res = await stashFetch("/api/stash/supplies/read", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ images }),
-      });
+      }, 90_000);
       const data = (await res.json().catch(() => ({}))) as {
         error?: string;
         supplier?: string;
@@ -435,7 +434,7 @@ export function SupplyForm({
     setBusy(true);
     setError("");
     try {
-      const res = await fetch("/api/stash/supplies", {
+      const res = await stashFetch("/api/stash/supplies", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -464,7 +463,7 @@ export function SupplyForm({
       }
       localStorage.removeItem(draftKey(venueSlug));
       setRestored(false);
-      router.push(`/stash/${venueSlug}/supplies/${data.id}?done=1`);
+      window.location.assign(`/stash/${venueSlug}/supplies/${data.id}?done=1`);
     } catch {
       setError("Нет связи с сервером. Список сохранён — попробуйте ещё раз.");
       setConfirmOpen(false);

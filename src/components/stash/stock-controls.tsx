@@ -1,12 +1,11 @@
 "use client";
 
 import { Minus, Plus } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { stashJson } from "@/stash/client-fetch";
 import { LOW_STOCK_GRAMS, stockLevel } from "@/stash/stock-level";
 
 export function useStockAdjust(venueSlug: string) {
-  const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
 
@@ -18,18 +17,20 @@ export function useStockAdjust(venueSlug: string) {
     setBusy(flavorId);
     setError("");
     try {
-      const res = await fetch("/api/stash/stock", {
+      const result = await stashJson<{ error?: string; grams?: number }>("/api/stash/stock", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ venueSlug, flavorId, deltaGrams: delta }),
       });
-      const data = (await res.json().catch(() => ({}))) as { error?: string; grams?: number };
-      if (!res.ok) {
-        setError(data.error || "Не удалось изменить остаток");
+      if (!result.ok) {
+        setError(result.error);
         return false;
       }
-      if (typeof data.grams === "number") onGrams?.(data.grams);
-      router.refresh();
+      if (typeof result.data.grams === "number" && onGrams) {
+        onGrams(result.data.grams);
+        return true;
+      }
+      window.location.reload();
       return true;
     } catch {
       setError("Нет связи с сервером");

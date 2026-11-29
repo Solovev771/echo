@@ -1,7 +1,7 @@
 "use client";
 
+import { stashFetch } from "@/stash/client-fetch";
 import { Download, HardDriveDownload, Loader2, RefreshCw } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ErrorText, PrimaryButton } from "@/components/stash/kit";
 
@@ -36,7 +36,6 @@ function sourceLabel(source: string) {
 }
 
 export function BackupCard({ initial }: { initial: BackupItem[] }) {
-  const router = useRouter();
   const [items, setItems] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -46,7 +45,7 @@ export function BackupCard({ initial }: { initial: BackupItem[] }) {
     setBusy(true);
     setError("");
     try {
-      const res = await fetch("/api/stash/backup", {
+      const res = await stashFetch("/api/stash/backup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ note: "Из раздела Сотрудники" }),
@@ -59,7 +58,7 @@ export function BackupCard({ initial }: { initial: BackupItem[] }) {
         return;
       }
       setItems((prev) => [data.backup!, ...prev.filter((b) => b.id !== data.backup!.id)].slice(0, 21));
-      router.refresh();
+      window.location.reload();
     } catch {
       setError("Нет связи с сервером");
     } finally {

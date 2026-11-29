@@ -1,5 +1,4 @@
 import { ChevronRight, Clock3, PackagePlus, Plus, Truck } from "lucide-react";
-import Link from "next/link";
 import { requireVenueAccess } from "@/stash/access";
 import { moscowDate, moscowTime, positions } from "@/stash/format";
 import { formatGrams } from "@/stash/stock-level";
@@ -46,7 +45,7 @@ export default async function SuppliesPage({
             const pending = s.status === "pending";
             return (
               <li key={s.id} className={i > 0 ? "border-t border-white/6" : ""}>
-                <Link
+                <a
                   href={`/stash/${slug}/supplies/${s.id}`}
                   className="stash-row group flex items-center gap-3 px-4 py-3.5"
                 >
@@ -88,7 +87,7 @@ export default async function SuppliesPage({
                     className="size-4 shrink-0 text-[var(--aura-muted)] transition group-hover:text-[#f0a65a]"
                     aria-hidden
                   />
-                </Link>
+                </a>
               </li>
             );
           })}
@@ -100,12 +99,12 @@ export default async function SuppliesPage({
 
 function NewSupplyLink({ slug, className = "" }: { slug: string; className?: string }) {
   return (
-    <Link
+    <a
       href={`/stash/${slug}/supplies/new`}
       className={`flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-[var(--aura-glow)] px-4 text-sm font-semibold text-black transition hover:brightness-110 active:scale-[0.98] md:h-10 ${className}`}
     >
       <Plus className="size-4" aria-hidden />
       Поставка
-    </Link>
+    </a>
   );
 }
