@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { StockBadge, StockStepper, useStockAdjust } from "@/components/stash/stock-controls";
-import type { RunningLowRow } from "@/stash/stock-summary";
+import type { RunningLowKind, RunningLowRow } from "@/stash/stock-summary";
 
 type BrandGroup = {
   brandId: string;
@@ -17,26 +17,28 @@ export function RunningLowList({
   venueSlug,
   title,
   hint,
-  rows,
+  kind,
+  initialRows,
+  total,
   lowGrams,
 }: {
   venueSlug: string;
   title: string;
   hint: string;
-  rows: RunningLowRow[];
+  kind: RunningLowKind;
+  initialRows: RunningLowRow[];
+  total: number;
   lowGrams: number;
 }) {
   const { adjust, busy } = useStockAdjust(venueSlug);
-  const [shown, setShown] = useState(PAGE);
-  const [local, setLocal] = useState(rows);
-
-  useEffect(() => {
-    setLocal(rows);
-  }, [rows]);
+  const [local, setLocal] = useState(initialRows);
+  const [loaded, setLoaded] = useState(initialRows.length);
+  const [fetching, setFetching] = useState(false);
+  const [error, setError] = useState("");
 
   const groups = useMemo(() => {
     const out: BrandGroup[] = [];
-    for (const row of local.slice(0, shown)) {
+    for (const row of local) {
       const last = out[out.length - 1];
       if (!last || last.brandId !== row.brandId) {
         out.push({ brandId: row.brandId, brandName: row.brandName, rows: [row] });
@@ -45,8 +47,35 @@ export function RunningLowList({
       }
     }
     return out;
-  }, [local, shown]);
-  const hasMore = shown < local.length;
+  }, [local]);
+  const hasMore = loaded < total;
+
+  async function loadMore() {
+    if (fetching || !hasMore) return;
+    setFetching(true);
+    setError("");
+    try {
+      const res = await fetch(
+        `/api/stash/running-low?venue=${encodeURIComponent(venueSlug)}&kind=${kind}&offset=${loaded}&limit=${PAGE}`,
+      );
+      const data = (await res.json().catch(() => null)) as
+        | { ok?: boolean; rows?: RunningLowRow[]; total?: number; error?: string }
+        | null;
+      if (!res.ok || !data?.rows) {
+        setError(data?.error || "Не удалось подгрузить");
+        return;
+      }
+      setLocal((prev) => {
+        const seen = new Set(prev.map((r) => r.flavorId));
+        return [...prev, ...data.rows!.filter((r) => !seen.has(r.flavorId))];
+      });
+      setLoaded((n) => n + data.rows!.length);
+    } catch {
+      setError("Нет связи");
+    } finally {
+      setFetching(false);
+    }
+  }
 
   async function step(row: RunningLowRow, delta: number) {
     const previous = row.grams;
@@ -69,7 +98,7 @@ export function RunningLowList({
     <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#121110]/85">
       <div className="flex items-baseline justify-between gap-3 border-b border-white/8 px-4 py-3">
         <h2 className="font-semibold">
-          {title} <span className="text-sm font-normal text-[var(--aura-muted)]">{local.length}</span>
+          {title} <span className="text-sm font-normal text-[var(--aura-muted)]">{total}</span>
         </h2>
         <p className="text-xs text-[var(--aura-muted)]">{hint}</p>
       </div>
@@ -79,6 +108,7 @@ export function RunningLowList({
             <div className="flex items-center justify-between gap-2 bg-white/[0.03] px-4 py-2">
               <Link
                 href={`/stash/${venueSlug}/${group.brandId}`}
+                prefetch={false}
                 className="stash-hit -mx-1 truncate rounded-md border border-transparent px-1 text-[11px] font-semibold tracking-[0.12em] text-[#f0a65a] uppercase"
               >
                 {group.brandName}
@@ -115,11 +145,13 @@ export function RunningLowList({
         <div className="border-t border-white/8 px-4 py-3">
           <button
             type="button"
-            onClick={() => setShown((n) => n + PAGE)}
-            className="stash-hit w-full rounded-xl border border-white/12 bg-white/5 py-2.5 text-sm"
+            disabled={fetching}
+            onClick={loadMore}
+            className="stash-hit w-full rounded-xl border border-white/12 bg-white/5 py-2.5 text-sm disabled:opacity-50"
           >
-            Ещё {Math.min(PAGE, local.length - shown)} из {local.length - shown}
+            {fetching ? "Загружаю…" : `Ещё ${Math.min(PAGE, total - loaded)} из ${total - loaded}`}
           </button>
+          {error ? <p className="mt-2 text-center text-sm text-red-400">{error}</p> : null}
         </div>
       ) : null}
     </section>

@@ -5,8 +5,10 @@ import { OrderListCard } from "@/components/stash/order-list-card";
 import { RunningLowList } from "@/components/stash/running-low-list";
 import { requireVenueAccess } from "@/stash/access";
 import { loadOrderListStats } from "@/stash/order-list";
-import { isLowStockGrams, LOW_STOCK_GRAMS, stockLevel } from "@/stash/stock-level";
-import { loadRunningLow } from "@/stash/stock-summary";
+import { isLowStockGrams, LOW_STOCK_GRAMS } from "@/stash/stock-level";
+import { loadRunningLowSlice } from "@/stash/stock-summary";
+
+const FIRST_PAGE = 20;
 
 export default async function RunningLowPage({
   params,
@@ -16,13 +18,13 @@ export default async function RunningLowPage({
   const { venue: slug } = await params;
   const { venue } = await requireVenueAccess(slug);
   const lowGrams = isLowStockGrams(venue.lowGrams) ? venue.lowGrams : LOW_STOCK_GRAMS;
-  // Stats only for the card; full order text loads on demand via API.
-  const [rows, orderStats] = await Promise.all([
-    loadRunningLow(venue.id),
+  // First page only — full shelf on Strekalova was ~126KB and stalled phones.
+  const [lowPage, outPage, orderStats] = await Promise.all([
+    loadRunningLowSlice(venue.id, "low", FIRST_PAGE, 0),
+    loadRunningLowSlice(venue.id, "out", FIRST_PAGE, 0),
     loadOrderListStats(venue.id),
   ]);
-  const low = rows.filter((r) => stockLevel(r.grams, lowGrams) === "low");
-  const out = rows.filter((r) => stockLevel(r.grams, lowGrams) === "out");
+  const empty = lowPage.total === 0 && outPage.total === 0;
 
   return (
     <div className="space-y-5 md:space-y-6">
@@ -42,7 +44,7 @@ export default async function RunningLowPage({
 
       <LowThresholdSwitch venueSlug={venue.slug} value={lowGrams} />
 
-      {rows.length === 0 ? (
+      {empty ? (
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-white/10 bg-[#121110]/85 px-6 py-12 text-center">
           <CheckCircle2 className="size-10 text-emerald-300" aria-hidden />
           <p className="font-semibold">Всё в наличии</p>
@@ -58,21 +60,25 @@ export default async function RunningLowPage({
         </div>
       ) : (
         <div className="space-y-4">
-          {low.length > 0 ? (
+          {lowPage.total > 0 ? (
             <RunningLowList
               venueSlug={venue.slug}
               title="Мало"
               hint={`меньше ${lowGrams} г`}
-              rows={low}
+              kind="low"
+              initialRows={lowPage.rows}
+              total={lowPage.total}
               lowGrams={lowGrams}
             />
           ) : null}
-          {out.length > 0 ? (
+          {outPage.total > 0 ? (
             <RunningLowList
               venueSlug={venue.slug}
               title="Закончились"
               hint="0 г"
-              rows={out}
+              kind="out"
+              initialRows={outPage.rows}
+              total={outPage.total}
               lowGrams={lowGrams}
             />
           ) : null}

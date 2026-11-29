@@ -168,6 +168,25 @@ export type RunningLowRow = {
   packGrams: number;
 };
 
+export type RunningLowKind = "low" | "out";
+
+const LOW_PRED = `s.grams > 0 AND s.grams < CASE
+  WHEN v.low_grams IN (50, 100, 200) THEN v.low_grams
+  ELSE 50
+END`;
+const OUT_PRED = `s.grams <= 0`;
+
+function mapRunningLowRows(rows: Array<Record<string, unknown>>): RunningLowRow[] {
+  return rows.map((row) => ({
+    flavorId: String(row.flavor_id),
+    flavorName: String(row.flavor_name ?? ""),
+    brandId: String(row.brand_id),
+    brandName: String(row.brand_name ?? ""),
+    grams: Number(row.grams ?? 0),
+    packGrams: Number(row.pack_grams ?? 0),
+  }));
+}
+
 /** Flavors at a venue that are low or out — one joined query. */
 export const loadRunningLow = cache(async function loadRunningLow(venueId: string): Promise<RunningLowRow[]> {
   const result = await raw().execute({
@@ -179,25 +198,40 @@ export const loadRunningLow = cache(async function loadRunningLow(venueId: strin
       JOIN brands b ON b.id = f.brand_id
       JOIN venues v ON v.id = s.venue_id
       WHERE s.venue_id = ?
-        AND (
-          s.grams <= 0
-          OR s.grams < CASE
-            WHEN v.low_grams IN (50, 100, 200) THEN v.low_grams
-            ELSE 50
-          END
-        )
+        AND (${OUT_PRED} OR ${LOW_PRED})
       ORDER BY CASE WHEN s.grams <= 0 THEN 1 ELSE 0 END,
         b.sort_order, b.name, f.name
     `,
     args: [venueId],
   });
-
-  return result.rows.map((row) => ({
-    flavorId: String(row.flavor_id),
-    flavorName: String(row.flavor_name ?? ""),
-    brandId: String(row.brand_id),
-    brandName: String(row.brand_name ?? ""),
-    grams: Number(row.grams ?? 0),
-    packGrams: Number(row.pack_grams ?? 0),
-  }));
+  return mapRunningLowRows(result.rows as Array<Record<string, unknown>>);
 });
+
+/** Paged low/out list so phones do not download hundreds of rows at once. */
+export async function loadRunningLowSlice(
+  venueId: string,
+  kind: RunningLowKind,
+  limit: number,
+  offset: number,
+): Promise<{ rows: RunningLowRow[]; total: number }> {
+  const pred = kind === "out" ? OUT_PRED : LOW_PRED;
+  const result = await raw().execute({
+    sql: `
+      SELECT f.id AS flavor_id, f.name AS flavor_name, f.pack_grams AS pack_grams,
+        b.id AS brand_id, b.name AS brand_name, s.grams AS grams,
+        COUNT(*) OVER() AS total
+      FROM stock s
+      JOIN flavors f ON f.id = s.flavor_id
+      JOIN brands b ON b.id = f.brand_id
+      JOIN venues v ON v.id = s.venue_id
+      WHERE s.venue_id = ?
+        AND (${pred})
+      ORDER BY b.sort_order, b.name, f.name
+      LIMIT ? OFFSET ?
+    `,
+    args: [venueId, limit, offset],
+  });
+  const rows = mapRunningLowRows(result.rows as Array<Record<string, unknown>>);
+  const total = Number(result.rows[0]?.total ?? 0);
+  return { rows, total };
+}
