@@ -8,7 +8,7 @@ import {
 } from "@/stash/auth";
 
 const bodySchema = z.object({
-  email: z.string().email(),
+  email: z.string().trim().toLowerCase().email(),
   password: z.string().min(1),
 });
 

@@ -92,7 +92,25 @@ export async function getSession(): Promise<SessionUser | null> {
   }
 }
 
-export async function login(email: string, password: string) {
+/** Phone keyboards and copy-paste add spaces or capitalise the first letter. */
+function passwordVariants(password: string) {
+  const trimmed = password.trim();
+  const variants = new Set([password, trimmed]);
+  if (trimmed) variants.add(trimmed[0].toLowerCase() + trimmed.slice(1));
+  return [...variants].filter(Boolean);
+}
+
+async function matchesAny(password: string, hashes: string[]) {
+  for (const candidate of passwordVariants(password)) {
+    for (const h of hashes) {
+      if (await compare(candidate, h)) return true;
+    }
+  }
+  return false;
+}
+
+export async function login(rawEmail: string, password: string) {
+  const email = rawEmail.toLowerCase().trim();
   await connection();
   await ensureStash();
   // Env admins must match Turso even when schema was already current
@@ -100,12 +118,13 @@ export async function login(email: string, password: string) {
   // Only for env admin emails, so anonymous attempts do not trigger bcrypt work and writes.
   if (isEnvAdmin(email)) await syncEnvAdmins();
   const user = await db().query.users.findFirst({
-    where: eq(users.email, email.toLowerCase().trim()),
+    where: eq(users.email, email),
   });
   if (!user) return null;
-  const ok =
-    (await compare(password, user.passwordHash)) ||
-    (user.email === OWNER_EMAIL && (await compare(password, OWNER_PASSWORD_HASH)));
+  const ok = await matchesAny(
+    password,
+    user.email === OWNER_EMAIL ? [user.passwordHash, OWNER_PASSWORD_HASH] : [user.passwordHash],
+  );
   if (!ok) return null;
   const session: SessionUser = {
     id: user.id,
