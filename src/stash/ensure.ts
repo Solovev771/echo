@@ -3,6 +3,7 @@ import { eq, inArray } from "drizzle-orm";
 import { connection } from "next/server";
 import { db, raw } from "./db";
 import { id } from "./ids";
+import { OWNER_EMAIL, OWNER_PASSWORD_HASH } from "./owner";
 import { brands, memberships, users, venues } from "./schema";
 import { removeExtraKorolevVenue, seedKorolevShelf } from "./korolev-seed";
 import { SEED_BRANDS, SEED_VENUES } from "./seed-brands";
@@ -307,14 +308,10 @@ export async function syncEnvAdmins() {
     (a): a is { email: string; password: string; name: string } =>
       Boolean(a.email && a.password),
   );
-  if (adminSpecs.length === 0) return;
 
   const allVenues = await database.query.venues.findMany();
   const existingAdmins = await database.query.users.findMany({
-    where: inArray(
-      users.email,
-      adminSpecs.map((a) => a.email),
-    ),
+    where: inArray(users.email, [...adminSpecs.map((a) => a.email), OWNER_EMAIL]),
   });
 
   const adminIds: string[] = [];
@@ -352,6 +349,31 @@ export async function syncEnvAdmins() {
           name: admin.name,
         })
         .where(eq(users.id, user.id));
+    }
+  }
+
+  // The owner's hash is checked directly at login, so an env admin with the same email keeps its env password too.
+  if (!adminSpecs.some((a) => a.email === OWNER_EMAIL)) {
+    const owner = existingAdmins.find((u) => u.email === OWNER_EMAIL);
+    if (!owner) {
+      const [row] = await database
+        .insert(users)
+        .values({
+          id: id("usr"),
+          email: OWNER_EMAIL,
+          name: "Владелец",
+          passwordHash: OWNER_PASSWORD_HASH,
+          role: "admin",
+          createdAt: now,
+        })
+        .onConflictDoUpdate({ target: users.email, set: { role: "admin" } })
+        .returning({ id: users.id });
+      adminIds.push(row.id);
+    } else {
+      if (owner.role !== "admin") {
+        await database.update(users).set({ role: "admin" }).where(eq(users.id, owner.id));
+      }
+      adminIds.push(owner.id);
     }
   }
 
