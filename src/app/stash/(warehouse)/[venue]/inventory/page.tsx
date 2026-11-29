@@ -40,8 +40,8 @@ export default async function InventoryPage({
         <p className="text-[11px] tracking-[0.28em] text-[#f0a65a] uppercase">{venue.name}</p>
         <h1 className="mt-1 text-2xl font-semibold md:text-3xl">Инвентаризация</h1>
         <p className="mt-1 text-sm text-[var(--aura-muted)]">
-          Впишите, сколько граммов по факту на полке. Пустое поле — позиция не меняется. В журнал
-          попадёт каждая исправленная позиция.
+          Впишите, сколько граммов по факту на полке. Пустое поле — позиции нет, остаток станет 0 г.
+          Перед сохранением покажем, что обнулится. В журнал попадёт каждая исправленная позиция.
         </p>
       </header>
       <InventoryForm venueSlug={venue.slug} rows={rows} />

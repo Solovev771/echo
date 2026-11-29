@@ -2,6 +2,7 @@
 
 import { Check, Search } from "lucide-react";
 import { useMemo, useState } from "react";
+import { AuraDialog, DangerButton, SecondaryButton } from "@/components/stash/kit";
 import { formatGrams } from "@/stash/stock-level";
 
 export type InventoryRow = {
@@ -34,6 +35,7 @@ export function InventoryForm({ venueSlug, rows }: { venueSlug: string; rows: In
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [savedCount, setSavedCount] = useState(0);
+  const [confirming, setConfirming] = useState(false);
 
   const brands = useMemo(() => {
     const seen = new Map<string, string>();
@@ -43,18 +45,21 @@ export function InventoryForm({ venueSlug, rows }: { venueSlug: string; rows: In
 
   const changes = useMemo(() => {
     const list: { flavorId: string; grams: number }[] = [];
+    const zeroed: InventoryRow[] = [];
     let invalid = 0;
-    for (const [id, raw] of Object.entries(draft)) {
-      const value = parseGrams(raw);
-      if (value === null) continue;
+    for (const row of rows) {
+      // An empty field means the position is not on the shelf.
+      const value = parseGrams(draft[row.id] ?? "") ?? 0;
       if (Number.isNaN(value)) {
         invalid += 1;
         continue;
       }
-      if (value !== current.get(id)) list.push({ flavorId: id, grams: value });
+      if (value === current.get(row.id)) continue;
+      list.push({ flavorId: row.id, grams: value });
+      if (value === 0 && !(draft[row.id] ?? "").trim()) zeroed.push(row);
     }
-    return { list, invalid };
-  }, [draft, current]);
+    return { list, zeroed, invalid };
+  }, [rows, draft, current]);
 
   const changedIds = useMemo(() => new Set(changes.list.map((c) => c.flavorId)), [changes]);
 
@@ -78,8 +83,15 @@ export function InventoryForm({ venueSlug, rows }: { venueSlug: string; rows: In
     return out;
   }, [visible]);
 
+  function requestSave() {
+    if (changes.list.length === 0 || changes.invalid > 0) return;
+    if (changes.zeroed.length > 0) setConfirming(true);
+    else void save();
+  }
+
   async function save() {
     if (changes.list.length === 0 || changes.invalid > 0) return;
+    setConfirming(false);
     setBusy(true);
     setError("");
     try {
@@ -99,7 +111,6 @@ export function InventoryForm({ venueSlug, rows }: { venueSlug: string; rows: In
       }
       setCurrent(next);
       setSavedCount(changes.list.length);
-      setDraft({});
       setOnlyChanged(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Нет связи с сервером");
@@ -192,7 +203,7 @@ export function InventoryForm({ venueSlug, rows }: { venueSlug: string; rows: In
                         enterKeyHint="next"
                         autoComplete="off"
                         value={raw}
-                        placeholder={String(was)}
+                        placeholder={was > 0 ? "нет" : "0"}
                         onChange={(e) => setDraft((d) => ({ ...d, [row.id]: e.target.value }))}
                         className={`h-11 w-full rounded-lg border bg-black/40 pr-7 pl-3 text-right text-base font-semibold tabular-nums outline-none placeholder:font-normal placeholder:text-[var(--aura-muted)]/60 focus:border-[var(--aura-amber)] md:h-10 ${
                           bad ? "border-red-400/70" : changed ? "border-[var(--aura-amber)]/60" : "border-white/12"
@@ -218,14 +229,22 @@ export function InventoryForm({ venueSlug, rows }: { venueSlug: string; rows: In
             ) : changes.invalid > 0 ? (
               <span className="text-red-400">Только целые граммы, до 100 000</span>
             ) : changes.list.length > 0 ? (
-              <>Изменено: <span className="font-semibold text-[var(--aura-white)] tabular-nums">{changes.list.length}</span></>
+              <>
+                Изменится:{" "}
+                <span className="font-semibold text-[var(--aura-white)] tabular-nums">{changes.list.length}</span>
+                {changes.zeroed.length > 0 ? (
+                  <span className="block text-xs">
+                    из них пустых (нет на полке): <span className="tabular-nums">{changes.zeroed.length}</span>
+                  </span>
+                ) : null}
+              </>
             ) : (
-              "Впишите факт в нужные строки"
+              "Впишите факт. Пустое поле = нет на полке"
             )}
           </p>
           <button
             type="button"
-            onClick={save}
+            onClick={requestSave}
             disabled={busy || changes.list.length === 0 || changes.invalid > 0}
             className="h-11 shrink-0 rounded-xl bg-[var(--aura-glow)] px-5 text-sm font-semibold text-black transition hover:brightness-110 active:scale-[0.98] disabled:opacity-50 md:h-10"
           >
@@ -233,8 +252,48 @@ export function InventoryForm({ venueSlug, rows }: { venueSlug: string; rows: In
           </button>
         </div>
       </div>
+
+      <AuraDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={`Обнулить ${changes.zeroed.length} ${plural(changes.zeroed.length)}?`}
+        description="Поля остались пустыми — значит, этих позиций нет на полке. Остаток станет 0 г."
+      >
+        <ul className="max-h-56 space-y-1 overflow-y-auto rounded-xl border border-white/10 bg-black/30 p-3 text-sm">
+          {changes.zeroed.slice(0, 60).map((r) => (
+            <li key={r.id} className="flex justify-between gap-3">
+              <span className="min-w-0 truncate">
+                <span className="text-[var(--aura-muted)]">{r.brandName} · </span>
+                {r.name}
+              </span>
+              <span className="shrink-0 text-[var(--aura-muted)] tabular-nums">
+                {formatGrams(current.get(r.id) ?? 0)} → 0
+              </span>
+            </li>
+          ))}
+          {changes.zeroed.length > 60 ? (
+            <li className="text-[var(--aura-muted)]">и ещё {changes.zeroed.length - 60}…</li>
+          ) : null}
+        </ul>
+        <div className="grid grid-cols-2 gap-2">
+          <SecondaryButton type="button" onClick={() => setConfirming(false)}>
+            Вернуться
+          </SecondaryButton>
+          <DangerButton type="button" onClick={() => void save()} disabled={busy}>
+            Да, сохранить
+          </DangerButton>
+        </div>
+      </AuraDialog>
     </div>
   );
+}
+
+function plural(n: number) {
+  const mod10 = n % 10;
+  const mod100 = n % 100;
+  if (mod10 === 1 && mod100 !== 11) return "позицию";
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return "позиции";
+  return "позиций";
 }
 
 function Chip({
