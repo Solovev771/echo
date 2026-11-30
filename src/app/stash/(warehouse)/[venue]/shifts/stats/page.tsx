@@ -155,8 +155,9 @@ export default async function ShiftStatsPage({
                 </ul>
                 {stats.menuRevenueRub > 0 ? (
                   <p className="border-t border-white/8 px-4 py-2.5 text-[11px] text-[var(--aura-muted)]">
-                    Сумма по меню: {money(stats.menuRevenueRub)} (классика 2400 · электронная 2400 ·
-                    грейпфрут 3100 · chef mix 2600 · Deus 4000)
+                    Сумма по меню: {money(stats.menuRevenueRub)}. Цены: классика 2400 · 10% 2160 ·
+                    15% 1920 · 20% 1936 · 30% 1680 · электронная 2400 · грейпфрут 3100 · chef mix
+                    2600 · cigar/perfume mix 3000 · Deus 4000
                   </p>
                 ) : null}
               </>
