@@ -1,4 +1,4 @@
-import { ClipboardPen, Plus } from "lucide-react";
+import { ClipboardPen, Eye, Pencil, Plus } from "lucide-react";
 import { requireVenueAccess } from "@/stash/access";
 import { moscowDate } from "@/stash/format";
 import {
@@ -49,35 +49,93 @@ export default async function ShiftsPage({
             </p>
           </div>
         ) : (
-          <ul className="overflow-hidden rounded-2xl border border-white/10 bg-[#121110]/85">
-            {rows.map((row, i) => (
-              <li key={row.id} className={i > 0 ? "border-t border-white/6" : ""}>
-                <a
-                  href={`/stash/${slug}/shifts/${row.id}`}
-                  className="stash-row flex items-center gap-3 px-4 py-3.5"
+          <ul className="space-y-3">
+            {rows.map((row) => {
+              const salaryTotal = row.km.reduce((sum, k) => sum + k.salaryRub, 0);
+              const itemsPreview = row.items
+                .slice(0, 4)
+                .map((item) => `${item.name} ${item.qty}`)
+                .join(" · ");
+              const moreItems = row.items.length > 4 ? ` · +${row.items.length - 4}` : "";
+              return (
+                <li
+                  key={row.id}
+                  className="overflow-hidden rounded-2xl border border-white/10 bg-[#121110]/85"
                 >
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">
-                      {formatShiftDate(row.shiftDate)}
-                    </span>
-                    <span className="block truncate text-xs text-[var(--aura-muted)]">
-                      Админ {row.adminName}
-                      {row.kmNames.length ? ` · Км ${row.kmNames.join(", ")}` : ""}
-                      {" · "}
-                      {moscowDate(row.createdAt)}
-                    </span>
-                  </span>
-                  <span className="shrink-0 text-right">
-                    <span className="block text-sm font-semibold tabular-nums text-[#f0a65a]">
-                      {formatRub(row.totalCashRub)}
-                    </span>
-                    <span className="block text-[11px] text-[var(--aura-muted)] tabular-nums">
-                      {row.hookahCount} кал · {formatKopecksAsRub(row.hookahCashKopecks)}
-                    </span>
-                  </span>
-                </a>
-              </li>
-            ))}
+                  <div className="space-y-3 px-4 py-3.5">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold">{formatShiftDate(row.shiftDate)}</p>
+                        <p className="mt-0.5 text-xs text-[var(--aura-muted)]">
+                          Внёс {row.userName} · {moscowDate(row.createdAt)}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-sm font-semibold tabular-nums text-[#f0a65a]">
+                          {formatRub(row.totalCashRub)}
+                        </p>
+                        <p className="text-[11px] tabular-nums text-[var(--aura-muted)]">
+                          баллы {row.points.toLocaleString("ru-RU")}
+                        </p>
+                      </div>
+                    </div>
+
+                    <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[12px] sm:grid-cols-3">
+                      <div>
+                        <dt className="text-[var(--aura-muted)]">Админ</dt>
+                        <dd className="font-medium">{row.adminName}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-[var(--aura-muted)]">Кальяны</dt>
+                        <dd className="font-medium tabular-nums">
+                          {row.hookahCount} шт · {formatKopecksAsRub(row.hookahCashKopecks)}
+                        </dd>
+                      </div>
+                      <div className="col-span-2 sm:col-span-1">
+                        <dt className="text-[var(--aura-muted)]">ЗП Км</dt>
+                        <dd className="font-medium tabular-nums">
+                          {row.km.length === 0
+                            ? "—"
+                            : `${formatRub(salaryTotal)}${row.km.length > 1 ? ` · ${row.km.length} чел.` : ""}`}
+                        </dd>
+                      </div>
+                    </dl>
+
+                    {row.km.length > 0 ? (
+                      <p className="text-[12px] text-[var(--aura-white)]/85">
+                        {row.km
+                          .map((k) => `${k.name} ${formatRub(k.salaryRub)}`)
+                          .join(" · ")}
+                      </p>
+                    ) : null}
+
+                    {row.items.length > 0 ? (
+                      <p className="text-[11px] leading-relaxed text-[var(--aura-muted)]">
+                        {itemsPreview}
+                        {moreItems}
+                      </p>
+                    ) : null}
+
+                    <div className="flex flex-wrap gap-2 border-t border-white/8 pt-3">
+                      <a
+                        href={`/stash/${slug}/shifts/${row.id}`}
+                        className="stash-hit inline-flex h-10 items-center gap-1.5 rounded-xl border border-white/12 bg-white/5 px-3 text-sm"
+                      >
+                        <Eye className="size-3.5" aria-hidden />
+                        Открыть
+                      </a>
+                      <a
+                        href={`/stash/${slug}/shifts/${row.id}/edit`}
+                        className="stash-hit inline-flex h-10 items-center gap-1.5 rounded-xl border border-[var(--aura-amber)]/40 bg-[var(--aura-amber)]/10 px-3 text-sm text-[#f0a65a]"
+                      >
+                        <Pencil className="size-3.5" aria-hidden />
+                        Править
+                      </a>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>

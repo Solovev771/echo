@@ -14,7 +14,8 @@ export type ShiftListRow = {
   hookahCashKopecks: number;
   userName: string;
   createdAt: Date;
-  kmNames: string[];
+  km: Array<{ name: string; salaryRub: number }>;
+  items: Array<{ name: string; qty: number }>;
 };
 
 export async function listShiftReports(venueId: string, limit = 60): Promise<ShiftListRow[]> {
@@ -24,18 +25,23 @@ export async function listShiftReports(venueId: string, limit = 60): Promise<Shi
     limit,
   });
   if (rows.length === 0) return [];
-  const staff = await db().query.shiftStaff.findMany({
-    where: inArray(
-      shiftStaff.reportId,
-      rows.map((r) => r.id),
-    ),
-  });
-  const byReport = new Map<string, string[]>();
+  const ids = rows.map((r) => r.id);
+  const [staff, items] = await Promise.all([
+    db().query.shiftStaff.findMany({ where: inArray(shiftStaff.reportId, ids) }),
+    db().query.shiftHookahItems.findMany({ where: inArray(shiftHookahItems.reportId, ids) }),
+  ]);
+  const kmByReport = new Map<string, Array<{ name: string; salaryRub: number }>>();
   for (const s of staff) {
     if (s.role !== "km") continue;
-    const list = byReport.get(s.reportId) ?? [];
-    list.push(s.name);
-    byReport.set(s.reportId, list);
+    const list = kmByReport.get(s.reportId) ?? [];
+    list.push({ name: s.name, salaryRub: s.salaryRub });
+    kmByReport.set(s.reportId, list);
+  }
+  const itemsByReport = new Map<string, Array<{ name: string; qty: number }>>();
+  for (const item of items) {
+    const list = itemsByReport.get(item.reportId) ?? [];
+    list.push({ name: item.name, qty: item.qty });
+    itemsByReport.set(item.reportId, list);
   }
   return rows.map((r) => ({
     id: r.id,
@@ -47,7 +53,8 @@ export async function listShiftReports(venueId: string, limit = 60): Promise<Shi
     hookahCashKopecks: r.hookahCashKopecks,
     userName: r.userName,
     createdAt: r.createdAt,
-    kmNames: byReport.get(r.id) ?? [],
+    km: kmByReport.get(r.id) ?? [],
+    items: itemsByReport.get(r.id) ?? [],
   }));
 }
 
@@ -61,6 +68,32 @@ export async function getShiftReport(reportId: string, venueId: string) {
     db().query.shiftHookahItems.findMany({ where: eq(shiftHookahItems.reportId, reportId) }),
   ]);
   return { ...row, staff, items };
+}
+
+async function writeStaffAndItems(reportId: string, parsed: ParsedShift) {
+  await db().delete(shiftStaff).where(eq(shiftStaff.reportId, reportId));
+  await db().delete(shiftHookahItems).where(eq(shiftHookahItems.reportId, reportId));
+  if (parsed.staff.length) {
+    await db().insert(shiftStaff).values(
+      parsed.staff.map((s) => ({
+        id: id("sfs"),
+        reportId,
+        role: s.role,
+        name: s.name,
+        salaryRub: s.salaryRub,
+      })),
+    );
+  }
+  if (parsed.items.length) {
+    await db().insert(shiftHookahItems).values(
+      parsed.items.map((item) => ({
+        id: id("sfi"),
+        reportId,
+        name: item.name,
+        qty: item.qty,
+      })),
+    );
+  }
 }
 
 export async function createShiftReport(input: {
@@ -94,26 +127,42 @@ export async function createShiftReport(input: {
     userName: input.userName,
     createdAt: now,
   });
-  if (parsed.staff.length) {
-    await db().insert(shiftStaff).values(
-      parsed.staff.map((s) => ({
-        id: id("sfs"),
-        reportId,
-        role: s.role,
-        name: s.name,
-        salaryRub: s.salaryRub,
-      })),
-    );
-  }
-  if (parsed.items.length) {
-    await db().insert(shiftHookahItems).values(
-      parsed.items.map((item) => ({
-        id: id("sfi"),
-        reportId,
-        name: item.name,
-        qty: item.qty,
-      })),
-    );
-  }
+  await writeStaffAndItems(reportId, parsed);
   return reportId;
+}
+
+export async function updateShiftReport(input: {
+  reportId: string;
+  venueId: string;
+  text: string;
+  parsed?: ParsedShift;
+}) {
+  const existing = await db().query.shiftReports.findFirst({
+    where: eq(shiftReports.id, input.reportId),
+  });
+  if (!existing || existing.venueId !== input.venueId) {
+    throw new Error("Отчёт не найден");
+  }
+  const parsed =
+    input.parsed ??
+    (() => {
+      const r = parseShiftText(input.text);
+      if (!r.ok) throw new Error(r.error);
+      return r.data;
+    })();
+
+  await db()
+    .update(shiftReports)
+    .set({
+      shiftDate: parsed.shiftDate,
+      totalCashRub: parsed.totalCashRub,
+      points: parsed.points,
+      adminName: parsed.adminName,
+      hookahCount: parsed.hookahCount,
+      hookahCashKopecks: parsed.hookahCashKopecks,
+      rawText: input.text.trim(),
+    })
+    .where(eq(shiftReports.id, input.reportId));
+  await writeStaffAndItems(input.reportId, parsed);
+  return input.reportId;
 }

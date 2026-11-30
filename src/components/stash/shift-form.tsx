@@ -26,8 +26,17 @@ const PLACEHOLDER = `Касса ✔️
 Грейпфрут- 2 шт
 Chef mix- 1 шт`;
 
-export function ShiftForm({ venueSlug }: { venueSlug: string }) {
-  const [text, setText] = useState("");
+export function ShiftForm({
+  venueSlug,
+  reportId,
+  initialText = "",
+}: {
+  venueSlug: string;
+  reportId?: string;
+  initialText?: string;
+}) {
+  const editing = Boolean(reportId);
+  const [text, setText] = useState(initialText);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -41,15 +50,18 @@ export function ShiftForm({ venueSlug }: { venueSlug: string }) {
     setError("");
     try {
       const result = await stashJson<{ id?: string; error?: string }>("/api/stash/shifts", {
-        method: "POST",
+        method: editing ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ venueSlug, text }),
+        body: JSON.stringify(
+          editing ? { venueSlug, reportId, text } : { venueSlug, text },
+        ),
       });
       if (!result.ok) {
         setError(result.error);
         return;
       }
-      window.location.assign(`/stash/${venueSlug}/shifts/${result.data.id}`);
+      const id = result.data.id || reportId;
+      window.location.assign(`/stash/${venueSlug}/shifts/${id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Нет связи с сервером");
     } finally {
@@ -62,7 +74,10 @@ export function ShiftForm({ venueSlug }: { venueSlug: string }) {
 
   return (
     <div className="space-y-4">
-      <Field label="Текст закрытия смены" hint="Вставьте как из чата — дата, касса, баллы, админ, Км, кальяны">
+      <Field
+        label={editing ? "Текст отчёта (можно поправить и пересохранить)" : "Текст закрытия смены"}
+        hint="Вставьте как из чата — дата, касса, баллы, админ, Км, кальяны"
+      >
         <textarea
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -127,9 +142,17 @@ export function ShiftForm({ venueSlug }: { venueSlug: string }) {
 
       <div className="flex flex-wrap gap-2">
         <PrimaryButton type="button" disabled={busy || !parsed} onClick={save}>
-          {busy ? "Сохраняю…" : "Сохранить смену"}
+          {busy ? "Сохраняю…" : editing ? "Сохранить изменения" : "Сохранить смену"}
         </PrimaryButton>
-        {text ? (
+        {editing ? (
+          <SecondaryButton
+            type="button"
+            disabled={busy}
+            onClick={() => window.location.assign(`/stash/${venueSlug}/shifts/${reportId}`)}
+          >
+            Отмена
+          </SecondaryButton>
+        ) : text ? (
           <SecondaryButton type="button" disabled={busy} onClick={() => setText("")}>
             Очистить
           </SecondaryButton>
