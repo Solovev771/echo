@@ -114,24 +114,27 @@ export function parseShiftText(text: string): { ok: true; data: ParsedShift } | 
   }
   if (kmNames.length === 0) return { ok: false, error: "Не нашёл кальянных мастеров («Км - …»)" };
 
-  // Cash right after count: «41 шт (97323,09)» or «22шт - 52460,48» or «15шт 33840».
+  // Cash right after count: «41 шт (97323,09)» / «22шт - 52460,48» / «15шт 33840».
   const hookahMatch = raw.match(
-    /Итого\s+кальяны?\s*[:：]?\s*(\d+)\s*шт\.?\s*(?:\(([^)]+)\)|[-–—:：][ \t]*([\d\s\u00a0]+(?:[.,]\d+)?)|[ \t]+([\d\s\u00a0]*\d+(?:[.,]\d+)?))?/i,
+    /Итого\s+кальяны?\s*[:：]?\s*(\d+)\s*шт\.?[ \t]*(?:\(([^)]+)\)|[-–—:：][ \t]*([\d\s\u00a0]+(?:[.,]\d+)?)|([\d\s\u00a0]*\d+(?:[.,]\d+)?))/i,
   );
-  if (!hookahMatch) return { ok: false, error: "Не нашёл «Итого кальяны: N шт …»" };
+  if (!hookahMatch) {
+    return {
+      ok: false,
+      error:
+        "Не нашёл «Итого кальяны: N шт …» — сумма сразу после шт, в скобках или через тире",
+    };
+  }
   const hookahCount = Number(hookahMatch[1]);
   const cashRaw = (hookahMatch[2] || hookahMatch[3] || hookahMatch[4] || "").trim();
-  const hookahCash = cashRaw ? parseRuNumber(cashRaw) : 0;
+  const hookahCash = parseRuNumber(cashRaw);
   if (!Number.isFinite(hookahCount) || hookahCount < 0) {
     return { ok: false, error: "Количество кальянов не разобралось" };
   }
-  if (!Number.isFinite(hookahCash) || hookahCash < 0) {
-    return { ok: false, error: "Кальянная касса не разобралась" };
-  }
-  if (!cashRaw) {
+  if (!cashRaw || !Number.isFinite(hookahCash) || hookahCash < 0) {
     return {
       ok: false,
-      error: "Нет суммы после «Итого кальяны» — пишите в скобках или через тире, например «22 шт (52460)» или «22шт - 52460»",
+      error: "Кальянная касса не разобралась — пример: «22 шт (52460)» или «22шт - 52460»",
     };
   }
   const hookahCashKopecks = Math.round(hookahCash * 100);
