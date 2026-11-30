@@ -321,8 +321,15 @@ async function seed() {
   await isolateStaffToOneVenue();
 }
 
-/** Create / refresh the three KM staff accounts on the home venue. */
+/** Once per process — avoid Turso write storms that freeze staff login. */
+let kmStaffSynced = false;
+
+/**
+ * Create the three KM staff accounts if missing. Never deletes memberships or
+ * resets passwords (staff can change their own). Safe on every warm ensure.
+ */
 export async function syncKmStaff() {
+  if (kmStaffSynced) return;
   const database = db();
   const home = await database.query.venues.findFirst({
     where: eq(venues.slug, KM_HOME_VENUE_SLUG),
@@ -331,11 +338,10 @@ export async function syncKmStaff() {
   const now = new Date();
   for (const seed of KM_STAFF_SEEDS) {
     const email = seed.email.toLowerCase();
-    const existing = await database.query.users.findFirst({ where: eq(users.email, email) });
-    let userId = existing?.id;
+    let existing = await database.query.users.findFirst({ where: eq(users.email, email) });
     if (!existing) {
       const passwordHash = await hash(seed.password, 10);
-      const [row] = await database
+      await database
         .insert(users)
         .values({
           id: id("usr"),
@@ -345,26 +351,24 @@ export async function syncKmStaff() {
           role: "staff",
           createdAt: now,
         })
-        .onConflictDoNothing()
-        .returning({ id: users.id });
-      userId = row?.id;
-      if (!userId) {
-        const again = await database.query.users.findFirst({ where: eq(users.email, email) });
-        userId = again?.id;
-      }
-    } else if (existing.name !== seed.name || existing.role !== "staff") {
-      await database
-        .update(users)
-        .set({ name: seed.name, role: "staff" })
-        .where(eq(users.id, existing.id));
+        .onConflictDoNothing();
+      existing = await database.query.users.findFirst({ where: eq(users.email, email) });
+    } else if (existing.name !== seed.name && existing.role === "staff") {
+      // Keep names in sync for personal reporting match; do not touch password.
+      await database.update(users).set({ name: seed.name }).where(eq(users.id, existing.id));
     }
-    if (!userId) continue;
-    await database.delete(memberships).where(eq(memberships.userId, userId));
-    await database
-      .insert(memberships)
-      .values({ id: id("mem"), userId, venueId: home.id })
-      .onConflictDoNothing();
+    if (!existing) continue;
+    const mem = await database.query.memberships.findFirst({
+      where: eq(memberships.userId, existing.id),
+    });
+    if (!mem) {
+      await database
+        .insert(memberships)
+        .values({ id: id("mem"), userId: existing.id, venueId: home.id })
+        .onConflictDoNothing();
+    }
   }
+  kmStaffSynced = true;
 }
 
 /**

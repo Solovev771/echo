@@ -15,6 +15,9 @@ export default async function MyShiftsPage() {
   const user = await requireUser();
   if (!user) redirect("/stash/login");
 
+  // Ensure KM membership exists before listing venues (no destructive rewrites).
+  const { syncKmStaff } = await import("@/stash/ensure");
+  await syncKmStaff();
   const venues = await listVenuesForUser(user);
   const venue = venues[0];
   if (!venue) {
@@ -22,8 +25,12 @@ export default async function MyShiftsPage() {
       <div className="mx-auto max-w-lg space-y-4 px-1 py-6">
         <h1 className="text-2xl font-semibold">Моя отчётность</h1>
         <p className="text-sm text-[var(--aura-muted)]">
-          Нет доступа к точке. Попросите администратора добавить вас.
+          Нет доступа к точке. Напишите админу — вас добавят на Широкую.
         </p>
+        <section className="rounded-2xl border border-white/10 bg-[#121110]/85 p-4">
+          <h2 className="mb-3 text-sm font-semibold">Сменить пароль</h2>
+          <ChangePasswordForm />
+        </section>
       </div>
     );
   }

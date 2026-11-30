@@ -70,7 +70,7 @@ export default async function StashLoginPage({
         AURA
       </h1>
       <p style={{ margin: "0 0 32px", textAlign: "center", color: "#a8a8a8", fontSize: 14 }}>
-        Склад · вход
+        Склад и отчётность · вход
       </p>
 
       <form

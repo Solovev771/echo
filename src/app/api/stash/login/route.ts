@@ -88,10 +88,13 @@ export async function POST(request: Request) {
       if (html) return loginRedirect(request, "/stash/login?e=auth");
       return NextResponse.json({ error: "Неверный логин или пароль" }, { status: 401 });
     }
-    if (html) return loginRedirect(request, "/stash", result.token);
+    // Staff go straight to personal reporting — skip /stash → /stash/my hop.
+    const afterLogin = result.user.role === "staff" ? "/stash/my" : "/stash";
+    if (html) return loginRedirect(request, afterLogin, result.token);
     const response = NextResponse.json({
       ok: true,
       user: { name: result.user.name, role: result.user.role },
+      redirect: afterLogin,
     });
     response.cookies.set(STASH_COOKIE, result.token, SESSION_COOKIE_OPTIONS);
     return response;
