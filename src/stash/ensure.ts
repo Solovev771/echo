@@ -3,6 +3,7 @@ import { eq, inArray } from "drizzle-orm";
 import { connection } from "next/server";
 import { db, raw } from "./db";
 import { id } from "./ids";
+import { KM_HOME_VENUE_SLUG, KM_STAFF_SEEDS } from "./km-staff";
 import { OWNER_EMAIL, OWNER_PASSWORD_HASH } from "./owner";
 import { brands, memberships, users, venues } from "./schema";
 import { removeExtraKorolevVenue, seedKorolevShelf } from "./korolev-seed";
@@ -11,7 +12,7 @@ import { SEED_BRANDS, SEED_VENUES } from "./seed-brands";
 let ready: Promise<void> | null = null;
 
 /** Bump when the tables or the seed change. A matching value skips the migration round trips. */
-const SCHEMA_VERSION = "15";
+const SCHEMA_VERSION = "16";
 
 async function schemaIsCurrent() {
   try {
@@ -314,9 +315,56 @@ async function seed() {
 
   await seedKorolevShelf();
   await syncEnvAdmins();
+  await syncKmStaff();
 
   // Staff: one point only (Медведково/Широкая ≠ Королёв/Стрекалова).
   await isolateStaffToOneVenue();
+}
+
+/** Create / refresh the three KM staff accounts on the home venue. */
+export async function syncKmStaff() {
+  const database = db();
+  const home = await database.query.venues.findFirst({
+    where: eq(venues.slug, KM_HOME_VENUE_SLUG),
+  });
+  if (!home) return;
+  const now = new Date();
+  for (const seed of KM_STAFF_SEEDS) {
+    const email = seed.email.toLowerCase();
+    const existing = await database.query.users.findFirst({ where: eq(users.email, email) });
+    let userId = existing?.id;
+    if (!existing) {
+      const passwordHash = await hash(seed.password, 10);
+      const [row] = await database
+        .insert(users)
+        .values({
+          id: id("usr"),
+          email,
+          name: seed.name,
+          passwordHash,
+          role: "staff",
+          createdAt: now,
+        })
+        .onConflictDoNothing()
+        .returning({ id: users.id });
+      userId = row?.id;
+      if (!userId) {
+        const again = await database.query.users.findFirst({ where: eq(users.email, email) });
+        userId = again?.id;
+      }
+    } else if (existing.name !== seed.name || existing.role !== "staff") {
+      await database
+        .update(users)
+        .set({ name: seed.name, role: "staff" })
+        .where(eq(users.id, existing.id));
+    }
+    if (!userId) continue;
+    await database.delete(memberships).where(eq(memberships.userId, userId));
+    await database
+      .insert(memberships)
+      .values({ id: id("mem"), userId, venueId: home.id })
+      .onConflictDoNothing();
+  }
 }
 
 /**
@@ -476,10 +524,11 @@ export async function ensureStash() {
         // Warm path: skip heavy migrate/seed, but always re-sync env admins.
         if (await schemaIsCurrent()) {
           await syncEnvAdmins();
+          await syncKmStaff();
           return;
         }
         await migrate();
-        // v15: re-parse «шт - сумма», merge Даня/Даниил & Миша/Михаил, fix hookah cash.
+        // v16: KM staff accounts + menu prices for personal reporting.
         const { reparseAllShiftReports } = await import("./shifts");
         await reparseAllShiftReports();
         // Mark current BEFORE seed so parallel cold starts do not all re-migrate

@@ -128,24 +128,38 @@ export default async function ShiftStatsPage({
             {stats.items.length === 0 ? (
               <p className="px-4 py-6 text-sm text-[var(--aura-muted)]">Позиций в отчётах нет</p>
             ) : (
-              <ul className="divide-y divide-white/6 text-sm">
-                {stats.items.map((item) => (
-                  <li key={item.name} className="px-4 py-3">
-                    <div className="mb-1.5 flex items-center justify-between gap-3">
-                      <span className="font-medium">{item.name}</span>
-                      <span className="tabular-nums text-[var(--aura-muted)]">
-                        {item.qty} шт · {pct(item.share)}
-                      </span>
-                    </div>
-                    <div className="h-1.5 overflow-hidden rounded-full bg-white/8">
-                      <div
-                        className="h-full rounded-full bg-[#f0a65a]/80"
-                        style={{ width: `${Math.max(4, (item.qty / maxItemQty) * 100)}%` }}
-                      />
-                    </div>
-                  </li>
-                ))}
-              </ul>
+              <>
+                <ul className="divide-y divide-white/6 text-sm">
+                  {stats.items.map((item) => (
+                    <li key={item.name} className="px-4 py-3">
+                      <div className="mb-1.5 flex items-center justify-between gap-3">
+                        <span className="min-w-0">
+                          <span className="block font-medium">{item.name}</span>
+                          <span className="block text-[11px] text-[var(--aura-muted)]">
+                            {item.qty} шт · {pct(item.share)}
+                            {item.priceRub != null ? ` · меню ${money(item.priceRub)}` : ""}
+                          </span>
+                        </span>
+                        <span className="shrink-0 tabular-nums font-medium text-[#f0a65a]">
+                          {item.amountRub > 0 ? money(item.amountRub) : "—"}
+                        </span>
+                      </div>
+                      <div className="h-1.5 overflow-hidden rounded-full bg-white/8">
+                        <div
+                          className="h-full rounded-full bg-[#f0a65a]/80"
+                          style={{ width: `${Math.max(4, (item.qty / maxItemQty) * 100)}%` }}
+                        />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                {stats.menuRevenueRub > 0 ? (
+                  <p className="border-t border-white/8 px-4 py-2.5 text-[11px] text-[var(--aura-muted)]">
+                    Сумма по меню: {money(stats.menuRevenueRub)} (классика 2400 · электронная 2400 ·
+                    грейпфрут 3100 · chef mix 2600 · Deus 4000)
+                  </p>
+                ) : null}
+              </>
             )}
           </section>
 

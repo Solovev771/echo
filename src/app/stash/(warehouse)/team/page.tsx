@@ -58,8 +58,8 @@ export default async function TeamPage() {
         <p className="text-[11px] tracking-[0.28em] text-[#f0a65a] uppercase">HookahPlace Aura</p>
         <h1 className="mt-1 text-2xl font-semibold md:text-3xl">Сотрудники</h1>
         <p className="mt-1 text-sm text-[var(--aura-muted)]">
-          Вы раздаёте права: каждому сотруднику — одна точка (Медведково или Королёв). Чужую он не
-          увидит. На точке три места. Журнал показывает, кто менял остатки.
+          Км видят только свою отчётность. Аккаунты Егор / Даниил / Михаил создаются сами на
+          Широкой. Пароли можно сменить здесь. На точке три места.
         </p>
       </header>
       <BackupCard initial={backups} />

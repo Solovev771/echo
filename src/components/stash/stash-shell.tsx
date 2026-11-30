@@ -90,60 +90,72 @@ export function StashShell({
   const logout = useLogout();
   const [moreOpen, setMoreOpen] = useState(false);
 
-  const sections = venue
+  const isStaff = user.role === "staff";
+  const sections = isStaff
     ? [
         {
-          href: `/stash/${venue.slug}`,
-          label: "Склад",
-          short: "Склад",
-          icon: Warehouse,
-          active:
-            pathname === `/stash/${venue.slug}` ||
-            (pathname.startsWith(`/stash/${venue.slug}/`) && !venueSubpage(pathname)),
-          badge: 0,
-        },
-        {
-          href: `/stash/${venue.slug}/supplies`,
-          label: "Поставки",
-          short: "Поставки",
-          icon: Truck,
-          active: venueSubpage(pathname) === "/supplies",
-          badge: 0,
-        },
-        {
-          href: `/stash/${venue.slug}/mixes`,
-          label: "Миксы",
-          short: "Миксы",
-          icon: Blend,
-          active: venueSubpage(pathname) === "/mixes",
-          badge: 0,
-        },
-        {
-          href: `/stash/${venue.slug}/chefs`,
-          label: "ChefsMix",
-          short: "Chefs",
-          icon: Flame,
-          active: venueSubpage(pathname) === "/chefs",
-          badge: 0,
-        },
-        {
-          href: `/stash/${venue.slug}/low`,
-          label: "Заканчивается",
-          short: "Мало",
-          icon: AlertTriangle,
-          active: pathname === `/stash/${venue.slug}/low`,
-          badge: venue.attentionCount,
-        },
-        {
-          href: `/stash/${venue.slug}/history`,
-          label: "Журнал",
-          short: "Журнал",
-          icon: History,
-          active: pathname === `/stash/${venue.slug}/history`,
+          href: "/stash/my",
+          label: "Моя отчётность",
+          short: "Отчёт",
+          icon: ClipboardPen,
+          active: pathname === "/stash/my" || pathname.startsWith("/stash/my"),
           badge: 0,
         },
       ]
-    : [];
+    : venue
+      ? [
+          {
+            href: `/stash/${venue.slug}`,
+            label: "Склад",
+            short: "Склад",
+            icon: Warehouse,
+            active:
+              pathname === `/stash/${venue.slug}` ||
+              (pathname.startsWith(`/stash/${venue.slug}/`) && !venueSubpage(pathname)),
+            badge: 0,
+          },
+          {
+            href: `/stash/${venue.slug}/supplies`,
+            label: "Поставки",
+            short: "Поставки",
+            icon: Truck,
+            active: venueSubpage(pathname) === "/supplies",
+            badge: 0,
+          },
+          {
+            href: `/stash/${venue.slug}/mixes`,
+            label: "Миксы",
+            short: "Миксы",
+            icon: Blend,
+            active: venueSubpage(pathname) === "/mixes",
+            badge: 0,
+          },
+          {
+            href: `/stash/${venue.slug}/chefs`,
+            label: "ChefsMix",
+            short: "Chefs",
+            icon: Flame,
+            active: venueSubpage(pathname) === "/chefs",
+            badge: 0,
+          },
+          {
+            href: `/stash/${venue.slug}/low`,
+            label: "Заканчивается",
+            short: "Мало",
+            icon: AlertTriangle,
+            active: pathname === `/stash/${venue.slug}/low`,
+            badge: venue.attentionCount,
+          },
+          {
+            href: `/stash/${venue.slug}/history`,
+            label: "Журнал",
+            short: "Журнал",
+            icon: History,
+            active: pathname === `/stash/${venue.slug}/history`,
+            badge: 0,
+          },
+        ]
+      : [];
 
   return (
     <div className="md:grid md:min-h-dvh md:grid-cols-[15rem_minmax(0,1fr)]">
@@ -177,14 +189,14 @@ export function StashShell({
 
         <nav className="mt-5 flex-1 space-y-5 overflow-y-auto px-3" aria-label="Склад">
           {sections.length > 0 ? (
-            <NavGroup title="Склад">
+            <NavGroup title={isStaff ? "Отчёт" : "Склад"}>
               {sections.map((item) => (
                 <SideLink key={item.href} {...item} />
               ))}
             </NavGroup>
           ) : null}
 
-          {venue || user.role === "admin" ? (
+          {!isStaff && (venue || user.role === "admin") ? (
             <NavGroup title="Управление">
               {venue ? (
                 <SideLink
@@ -207,18 +219,20 @@ export function StashShell({
             </NavGroup>
           ) : null}
 
-          <NavGroup title="Точки">
-            {venues.map((v) => (
-              <SideLink
-                key={v.slug}
-                href={`/stash/${v.slug}`}
-                label={shortVenueName(v.name)}
-                icon={MapPin}
-                active={v.slug === venueSlug}
-                badge={0}
-              />
-            ))}
-          </NavGroup>
+          {!isStaff ? (
+            <NavGroup title="Точки">
+              {venues.map((v) => (
+                <SideLink
+                  key={v.slug}
+                  href={`/stash/${v.slug}`}
+                  label={shortVenueName(v.name)}
+                  icon={MapPin}
+                  active={v.slug === venueSlug}
+                  badge={0}
+                />
+              ))}
+            </NavGroup>
+          ) : null}
         </nav>
 
         <div className="border-t border-white/8 px-4 py-4">
@@ -282,7 +296,30 @@ export function StashShell({
           {children}
         </main>
 
-        {venue ? (
+        {isStaff ? (
+          <nav
+            className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-[#0b0b0b] pb-[env(safe-area-inset-bottom)] md:hidden"
+            aria-label="Разделы"
+          >
+            <div className="grid grid-cols-2">
+              <BottomTab
+                href="/stash/my"
+                label="Отчёт"
+                icon={ClipboardPen}
+                active={pathname === "/stash/my"}
+                badge={0}
+              />
+              <button
+                type="button"
+                onClick={logout}
+                className="stash-hit relative flex h-16 flex-col items-center justify-center gap-1 rounded-lg border border-transparent text-[11px] font-medium text-[var(--aura-muted)]"
+              >
+                <LogOut className="size-5" aria-hidden />
+                Выйти
+              </button>
+            </div>
+          </nav>
+        ) : venue ? (
           <nav
             className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-[#0b0b0b] pb-[env(safe-area-inset-bottom)] md:hidden"
             aria-label="Разделы"
@@ -325,7 +362,7 @@ export function StashShell({
           </nav>
         ) : null}
 
-        {venue && moreOpen ? (
+        {!isStaff && venue && moreOpen ? (
           <AuraDialog open onOpenChange={setMoreOpen} title="Ещё">
             <div
               className="space-y-3"

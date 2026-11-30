@@ -1,6 +1,7 @@
 import { desc, eq, inArray } from "drizzle-orm";
 import { db } from "./db";
 import { id } from "./ids";
+import { menuAmountRub, menuPriceRub, resolveHookahMenu } from "./hookah-menu";
 import { normalizeKmName, parseShiftText, type ParsedShift } from "./shift-parse";
 import { shiftHookahItems, shiftReports, shiftStaff } from "./schema";
 
@@ -202,7 +203,8 @@ export type ShiftStats = {
     totalSalaryRub: number;
     avgSalaryRub: number;
   }>;
-  items: Array<{ name: string; qty: number; share: number }>;
+  items: Array<{ name: string; qty: number; share: number; priceRub: number | null; amountRub: number }>;
+  menuRevenueRub: number;
   weekdays: Array<{
     weekday: number;
     label: string;
@@ -210,6 +212,29 @@ export type ShiftStats = {
     avgCashRub: number;
     totalCashRub: number;
     avgHookahCashRub: number;
+  }>;
+};
+
+export type KmPersonalStats = {
+  name: string;
+  shiftCount: number;
+  totalSalaryRub: number;
+  totalHookahs: number;
+  totalMenuAmountRub: number;
+  items: Array<{
+    name: string;
+    label: string;
+    qty: number;
+    priceRub: number | null;
+    amountRub: number;
+  }>;
+  shifts: Array<{
+    id: string;
+    shiftDate: string;
+    salaryRub: number;
+    hookahShare: number;
+    menuAmountRub: number;
+    kmOnShift: number;
   }>;
 };
 
@@ -229,6 +254,7 @@ export async function getShiftStats(venueId: string): Promise<ShiftStats> {
       avgHookahPriceRub: null,
       km: [],
       items: [],
+      menuRevenueRub: 0,
       weekdays: WEEKDAY_ORDER.map((weekday) => ({
         weekday,
         label: WEEKDAY_LABELS[weekday],
@@ -301,12 +327,19 @@ export async function getShiftStats(venueId: string): Promise<ShiftStats> {
     .sort((a, b) => b.totalSalaryRub - a.totalSalaryRub);
 
   const itemRows = [...itemMap.entries()]
-    .map(([name, qty]) => ({
-      name,
-      qty,
-      share: itemsTotal > 0 ? qty / itemsTotal : 0,
-    }))
+    .map(([name, qty]) => {
+      const priceRub = menuPriceRub(name);
+      const amountRub = menuAmountRub(name, qty);
+      return {
+        name,
+        qty,
+        share: itemsTotal > 0 ? qty / itemsTotal : 0,
+        priceRub,
+        amountRub,
+      };
+    })
     .sort((a, b) => b.qty - a.qty);
+  const menuRevenueRub = itemRows.reduce((sum, row) => sum + row.amountRub, 0);
 
   const weekdays = WEEKDAY_ORDER.map((weekday) => {
     const b = wdMap.get(weekday)!;
@@ -334,7 +367,118 @@ export async function getShiftStats(venueId: string): Promise<ShiftStats> {
         : null,
     km,
     items: itemRows,
+    menuRevenueRub,
     weekdays,
+  };
+}
+
+/**
+ * Personal KM reporting: salary + share of bowls/menu revenue for shifts they worked.
+ * When several KM on a shift, bowls and menu amounts are split evenly.
+ */
+export async function getKmPersonalStats(
+  venueId: string,
+  kmNameRaw: string,
+): Promise<KmPersonalStats> {
+  const kmName = normalizeKmName(kmNameRaw);
+  const rows = await db().query.shiftReports.findMany({
+    where: eq(shiftReports.venueId, venueId),
+    orderBy: [desc(shiftReports.shiftDate), desc(shiftReports.createdAt)],
+  });
+  if (rows.length === 0) {
+    return {
+      name: kmName,
+      shiftCount: 0,
+      totalSalaryRub: 0,
+      totalHookahs: 0,
+      totalMenuAmountRub: 0,
+      items: [],
+      shifts: [],
+    };
+  }
+
+  const ids = rows.map((r) => r.id);
+  const [staff, items] = await Promise.all([
+    db().query.shiftStaff.findMany({ where: inArray(shiftStaff.reportId, ids) }),
+    db().query.shiftHookahItems.findMany({ where: inArray(shiftHookahItems.reportId, ids) }),
+  ]);
+
+  const staffByReport = new Map<string, typeof staff>();
+  for (const s of staff) {
+    const list = staffByReport.get(s.reportId) ?? [];
+    list.push(s);
+    staffByReport.set(s.reportId, list);
+  }
+  const itemsByReport = new Map<string, typeof items>();
+  for (const item of items) {
+    const list = itemsByReport.get(item.reportId) ?? [];
+    list.push(item);
+    itemsByReport.set(item.reportId, list);
+  }
+
+  const itemAgg = new Map<string, { label: string; qty: number; priceRub: number | null; amountRub: number }>();
+  const shiftRows: KmPersonalStats["shifts"] = [];
+  let totalSalaryRub = 0;
+  let totalHookahs = 0;
+  let totalMenuAmountRub = 0;
+
+  for (const row of rows) {
+    const reportStaff = staffByReport.get(row.id) ?? [];
+    const kms = reportStaff.filter((s) => s.role === "km");
+    const me = kms.find((s) => normalizeKmName(s.name) === kmName);
+    if (!me) continue;
+
+    const kmOnShift = Math.max(1, kms.length);
+    const share = 1 / kmOnShift;
+    const hookahShare = row.hookahCount * share;
+    let menuAmount = 0;
+    for (const item of itemsByReport.get(row.id) ?? []) {
+      const qtyShare = item.qty * share;
+      const amount = menuAmountRub(item.name, qtyShare);
+      menuAmount += amount;
+      const resolved = resolveHookahMenu(item.name);
+      const label = resolved?.label ?? item.name;
+      const key = label.toLowerCase();
+      const cur = itemAgg.get(key) ?? {
+        label,
+        qty: 0,
+        priceRub: resolved?.priceRub ?? menuPriceRub(item.name),
+        amountRub: 0,
+      };
+      cur.qty += qtyShare;
+      cur.amountRub += amount;
+      itemAgg.set(key, cur);
+    }
+
+    totalSalaryRub += me.salaryRub;
+    totalHookahs += hookahShare;
+    totalMenuAmountRub += menuAmount;
+    shiftRows.push({
+      id: row.id,
+      shiftDate: row.shiftDate,
+      salaryRub: me.salaryRub,
+      hookahShare,
+      menuAmountRub: Math.round(menuAmount),
+      kmOnShift,
+    });
+  }
+
+  return {
+    name: kmName,
+    shiftCount: shiftRows.length,
+    totalSalaryRub,
+    totalHookahs: Math.round(totalHookahs * 10) / 10,
+    totalMenuAmountRub: Math.round(totalMenuAmountRub),
+    items: [...itemAgg.values()]
+      .map((row) => ({
+        name: row.label,
+        label: row.label,
+        qty: Math.round(row.qty * 10) / 10,
+        priceRub: row.priceRub,
+        amountRub: Math.round(row.amountRub),
+      }))
+      .sort((a, b) => b.qty - a.qty),
+    shifts: shiftRows,
   };
 }
 
