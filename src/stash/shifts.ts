@@ -166,3 +166,40 @@ export async function updateShiftReport(input: {
   await writeStaffAndItems(input.reportId, parsed);
   return input.reportId;
 }
+
+/**
+ * Re-parse every saved report from raw_text so KM salaries use hookah cash (13%),
+ * not the whole register. Safe to run repeatedly.
+ */
+export async function reparseAllShiftReports(): Promise<{
+  updated: number;
+  skipped: number;
+  errors: string[];
+}> {
+  const rows = await db().query.shiftReports.findMany();
+  let updated = 0;
+  let skipped = 0;
+  const errors: string[] = [];
+  for (const row of rows) {
+    const parsed = parseShiftText(row.rawText);
+    if (!parsed.ok) {
+      skipped += 1;
+      errors.push(`${row.id}: ${parsed.error}`);
+      continue;
+    }
+    await db()
+      .update(shiftReports)
+      .set({
+        shiftDate: parsed.data.shiftDate,
+        totalCashRub: parsed.data.totalCashRub,
+        points: parsed.data.points,
+        adminName: parsed.data.adminName,
+        hookahCount: parsed.data.hookahCount,
+        hookahCashKopecks: parsed.data.hookahCashKopecks,
+      })
+      .where(eq(shiftReports.id, row.id));
+    await writeStaffAndItems(row.id, parsed.data);
+    updated += 1;
+  }
+  return { updated, skipped, errors };
+}
