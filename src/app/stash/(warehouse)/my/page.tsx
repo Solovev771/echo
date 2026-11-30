@@ -41,11 +41,21 @@ export default async function MyShiftsPage() {
     <div className="mx-auto max-w-lg space-y-5">
       <header>
         <p className="text-[11px] tracking-[0.28em] text-[#f0a65a] uppercase">{venue.name}</p>
-        <h1 className="mt-1 text-2xl font-semibold md:text-3xl">Привет, {stats.name}</h1>
-        <p className="mt-1 text-sm text-[var(--aura-muted)]">
-          Только твоя отчётность по сменам. Если работали вдвоём — кальяны и сумма по меню делятся
-          пополам.
-        </p>
+        <div className="mt-1 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-semibold md:text-3xl">Привет, {stats.name}</h1>
+            <p className="mt-1 text-sm text-[var(--aura-muted)]">
+              Твоя отчётность по сменам. Склад — внизу «Склад» или кнопка справа. Если работали
+              вдвоём — кальяны и сумма по меню делятся пополам.
+            </p>
+          </div>
+          <a
+            href={`/stash/${venue.slug}`}
+            className="stash-hit inline-flex h-10 items-center rounded-xl border border-[var(--aura-amber)]/40 bg-[var(--aura-amber)]/10 px-3 text-sm text-[#f0a65a]"
+          >
+            К складу
+          </a>
+        </div>
       </header>
 
       {stats.shiftCount === 0 ? (

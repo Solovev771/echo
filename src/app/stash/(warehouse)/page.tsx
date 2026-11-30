@@ -8,9 +8,9 @@ export default async function StashHomePage() {
   if (!user) redirect("/stash/login");
 
   const venues = await listVenuesForUser(user);
-  // KM staff land on personal shift reporting, not the warehouse shelf.
-  if (user.role === "staff") {
-    redirect("/stash/my");
+  // Staff with one point go straight to the shelf.
+  if (user.role === "staff" && venues.length === 1) {
+    redirect(`/stash/${venues[0].slug}`);
   }
   const cards = await venueCards(venues.map((venue) => venue.id));
   const withStock = venues.map((venue) => ({
