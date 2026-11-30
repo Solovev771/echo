@@ -64,9 +64,14 @@ export default async function ShiftStatsPage({
         </div>
       ) : (
         <>
-          <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <section className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <StatTile label="Смен" value={String(stats.shiftCount)} />
             <StatTile label="Средняя касса" value={money(stats.avgCashRub)} accent />
+            <StatTile
+              label="Ср. кальянная касса"
+              value={stats.avgHookahCashRub == null ? "—" : money(stats.avgHookahCashRub)}
+              accent
+            />
             <StatTile
               label="Ср. цена кальяна"
               value={stats.avgHookahPriceRub == null ? "—" : money(stats.avgHookahPriceRub)}
@@ -75,12 +80,17 @@ export default async function ShiftStatsPage({
               label="Кальянов всего"
               value={stats.totalHookahCount.toLocaleString("ru-RU")}
             />
+            <StatTile
+              label="Кальянная касса всего"
+              value={formatKopecksAsRub(stats.totalHookahCashKopecks)}
+            />
           </section>
 
           <p className="text-xs text-[var(--aura-muted)]">
-            Сумма касс {money(stats.totalCashRub)} · кальянная касса{" "}
-            {formatKopecksAsRub(stats.totalHookahCashKopecks)}. Ср. цена кальяна = кальянная касса
-            за период ÷ число отданных кальянов
+            Сумма касс {money(stats.totalCashRub)}. Ср. кальянная касса = сумма «Итого кальяны» ÷
+            число смен
+            {stats.avgHookahCashRub != null ? ` → ${money(stats.avgHookahCashRub)}` : ""}. Ср. цена
+            кальяна = кальянная касса ÷ отданные кальяны
             {stats.avgHookahPriceRub != null ? ` → ${money(stats.avgHookahPriceRub)}` : ""}.
           </p>
 

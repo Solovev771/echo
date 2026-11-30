@@ -193,6 +193,8 @@ export type ShiftStats = {
   avgCashRub: number;
   totalHookahCount: number;
   totalHookahCashKopecks: number;
+  /** Average hookah register per shift (₽). */
+  avgHookahCashRub: number | null;
   avgHookahPriceRub: number | null;
   km: Array<{
     name: string;
@@ -223,6 +225,7 @@ export async function getShiftStats(venueId: string): Promise<ShiftStats> {
       avgCashRub: 0,
       totalHookahCount: 0,
       totalHookahCashKopecks: 0,
+      avgHookahCashRub: null,
       avgHookahPriceRub: null,
       km: [],
       items: [],
@@ -323,6 +326,8 @@ export async function getShiftStats(venueId: string): Promise<ShiftStats> {
     avgCashRub: Math.round(totalCashRub / rows.length),
     totalHookahCount,
     totalHookahCashKopecks,
+    avgHookahCashRub:
+      rows.length > 0 ? Math.round(totalHookahCashKopecks / rows.length / 100) : null,
     avgHookahPriceRub:
       pricedHookahCount > 0
         ? Math.round(pricedHookahCashKopecks / 100 / pricedHookahCount)
