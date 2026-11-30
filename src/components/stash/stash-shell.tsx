@@ -184,15 +184,26 @@ export function StashShell({
             </NavGroup>
           ) : null}
 
-          {user.role === "admin" ? (
+          {venue || user.role === "admin" ? (
             <NavGroup title="Управление">
-              <SideLink
-                href="/stash/team"
-                label="Сотрудники"
-                icon={Users}
-                active={pathname === "/stash/team"}
-                badge={0}
-              />
+              {venue ? (
+                <SideLink
+                  href={`/stash/${venue.slug}/shifts`}
+                  label="Отчётность"
+                  icon={ClipboardPen}
+                  active={venueSubpage(pathname) === "/shifts"}
+                  badge={0}
+                />
+              ) : null}
+              {user.role === "admin" ? (
+                <SideLink
+                  href="/stash/team"
+                  label="Сотрудники"
+                  icon={Users}
+                  active={pathname === "/stash/team"}
+                  badge={0}
+                />
+              ) : null}
             </NavGroup>
           ) : null}
 
