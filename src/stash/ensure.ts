@@ -11,7 +11,7 @@ import { SEED_BRANDS, SEED_VENUES } from "./seed-brands";
 let ready: Promise<void> | null = null;
 
 /** Bump when the tables or the seed change. A matching value skips the migration round trips. */
-const SCHEMA_VERSION = "12";
+const SCHEMA_VERSION = "13";
 
 async function schemaIsCurrent() {
   try {
@@ -225,6 +225,41 @@ async function migrate() {
   )`);
   await sql.execute(
     "CREATE INDEX IF NOT EXISTS stash_backups_created ON stash_backups(created_at)",
+  );
+
+  await sql.execute(`CREATE TABLE IF NOT EXISTS shift_reports (
+    id TEXT PRIMARY KEY,
+    venue_id TEXT NOT NULL,
+    shift_date TEXT NOT NULL,
+    total_cash_rub INTEGER NOT NULL,
+    points INTEGER NOT NULL DEFAULT 0,
+    admin_name TEXT NOT NULL,
+    hookah_count INTEGER NOT NULL DEFAULT 0,
+    hookah_cash_kopecks INTEGER NOT NULL DEFAULT 0,
+    raw_text TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    user_name TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  )`);
+  await sql.execute(
+    "CREATE INDEX IF NOT EXISTS shift_reports_venue_date ON shift_reports(venue_id, shift_date)",
+  );
+  await sql.execute(`CREATE TABLE IF NOT EXISTS shift_staff (
+    id TEXT PRIMARY KEY,
+    report_id TEXT NOT NULL,
+    role TEXT NOT NULL,
+    name TEXT NOT NULL,
+    salary_rub INTEGER NOT NULL DEFAULT 0
+  )`);
+  await sql.execute("CREATE INDEX IF NOT EXISTS shift_staff_report ON shift_staff(report_id)");
+  await sql.execute(`CREATE TABLE IF NOT EXISTS shift_hookah_items (
+    id TEXT PRIMARY KEY,
+    report_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    qty INTEGER NOT NULL
+  )`);
+  await sql.execute(
+    "CREATE INDEX IF NOT EXISTS shift_hookah_items_report ON shift_hookah_items(report_id)",
   );
 }
 

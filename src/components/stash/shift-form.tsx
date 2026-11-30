@@ -1,0 +1,140 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { stashJson } from "@/stash/client-fetch";
+import {
+  formatKopecksAsRub,
+  formatRub,
+  formatShiftDate,
+  kmSalaryRub,
+  parseShiftText,
+} from "@/stash/shift-parse";
+import { ErrorText, Field, PrimaryButton, SecondaryButton, inputClass } from "@/components/stash/kit";
+
+const PLACEHOLDER = `Касса ✔️
+Закрытие смены : 28.11.2026
+
+Итого: 210520
+Баллы:6536
+Админ - Саша
+
+Км- Даниил
+Км- Михаил
+
+Итого кальяны: 41 шт ( 97323,09)
+Классика-  38 шт
+Грейпфрут- 2 шт
+Chef mix- 1 шт`;
+
+export function ShiftForm({ venueSlug }: { venueSlug: string }) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const preview = useMemo(() => {
+    if (text.trim().length < 10) return null;
+    return parseShiftText(text);
+  }, [text]);
+
+  async function save() {
+    setBusy(true);
+    setError("");
+    try {
+      const result = await stashJson<{ id?: string; error?: string }>("/api/stash/shifts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ venueSlug, text }),
+      });
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      window.location.assign(`/stash/${venueSlug}/shifts/${result.data.id}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Нет связи с сервером");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const parsed = preview?.ok ? preview.data : null;
+  const parseError = preview && !preview.ok ? preview.error : "";
+
+  return (
+    <div className="space-y-4">
+      <Field label="Текст закрытия смены" hint="Вставьте как из чата — дата, касса, баллы, админ, Км, кальяны">
+        <textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          rows={14}
+          placeholder={PLACEHOLDER}
+          className={`${inputClass} h-auto min-h-[16rem] resize-y py-3 font-mono text-[13px] leading-relaxed`}
+        />
+      </Field>
+
+      {parseError ? <ErrorText>{parseError}</ErrorText> : null}
+
+      {parsed ? (
+        <div className="space-y-3 rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-sm">
+          <p className="font-semibold">{formatShiftDate(parsed.shiftDate)}</p>
+          <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-[13px]">
+            <dt className="text-[var(--aura-muted)]">Касса</dt>
+            <dd className="text-right tabular-nums font-medium">{formatRub(parsed.totalCashRub)}</dd>
+            <dt className="text-[var(--aura-muted)]">Баллы</dt>
+            <dd className="text-right tabular-nums">{parsed.points.toLocaleString("ru-RU")}</dd>
+            <dt className="text-[var(--aura-muted)]">Админ</dt>
+            <dd className="text-right">{parsed.adminName}</dd>
+            <dt className="text-[var(--aura-muted)]">Кальяны</dt>
+            <dd className="text-right tabular-nums">
+              {parsed.hookahCount} шт · {formatKopecksAsRub(parsed.hookahCashKopecks)}
+            </dd>
+          </dl>
+          <div className="border-t border-white/8 pt-2">
+            <p className="mb-1 text-xs text-[var(--aura-muted)]">Смена · ЗП Км</p>
+            <ul className="space-y-1">
+              {parsed.staff
+                .filter((s) => s.role === "km")
+                .map((s) => (
+                  <li key={s.name} className="flex justify-between gap-2">
+                    <span>Км · {s.name}</span>
+                    <span className="tabular-nums font-medium">{formatRub(s.salaryRub)}</span>
+                  </li>
+                ))}
+            </ul>
+            <p className="mt-2 text-[11px] leading-snug text-[var(--aura-muted)]">
+              {parsed.staff.filter((s) => s.role === "km").length === 1
+                ? `Один Км: 13% от кассы, но не меньше ${formatRub(5500)} (сейчас ${formatRub(kmSalaryRub(parsed.totalCashRub, 1))}).`
+                : `Двое и больше Км: фиксировано ${formatRub(5500)} каждому.`}
+            </p>
+          </div>
+          {parsed.items.length > 0 ? (
+            <div className="border-t border-white/8 pt-2">
+              <p className="mb-1 text-xs text-[var(--aura-muted)]">Позиции</p>
+              <ul className="space-y-1">
+                {parsed.items.map((item) => (
+                  <li key={item.name} className="flex justify-between gap-2">
+                    <span>{item.name}</span>
+                    <span className="tabular-nums">{item.qty} шт</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {error ? <ErrorText>{error}</ErrorText> : null}
+
+      <div className="flex flex-wrap gap-2">
+        <PrimaryButton type="button" disabled={busy || !parsed} onClick={save}>
+          {busy ? "Сохраняю…" : "Сохранить смену"}
+        </PrimaryButton>
+        {text ? (
+          <SecondaryButton type="button" disabled={busy} onClick={() => setText("")}>
+            Очистить
+          </SecondaryButton>
+        ) : null}
+      </div>
+    </div>
+  );
+}

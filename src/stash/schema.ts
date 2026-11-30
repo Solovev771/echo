@@ -167,3 +167,38 @@ export const mixes = sqliteTable("mixes", {
   source: text("source", { enum: MIX_SOURCES }).notNull(),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
 });
+
+/** Closing-shift report pasted as free text, then parsed. */
+export const shiftReports = sqliteTable("shift_reports", {
+  id: text("id").primaryKey(),
+  venueId: text("venue_id").notNull(),
+  /** Calendar day of the shift, YYYY-MM-DD (Moscow business day from the paste). */
+  shiftDate: text("shift_date").notNull(),
+  totalCashRub: integer("total_cash_rub").notNull(),
+  points: integer("points").notNull().default(0),
+  adminName: text("admin_name").notNull(),
+  hookahCount: integer("hookah_count").notNull().default(0),
+  hookahCashKopecks: integer("hookah_cash_kopecks").notNull().default(0),
+  rawText: text("raw_text").notNull(),
+  userId: text("user_id").notNull(),
+  userName: text("user_name").notNull(),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+});
+
+export const SHIFT_STAFF_ROLES = ["admin", "km"] as const;
+export type ShiftStaffRole = (typeof SHIFT_STAFF_ROLES)[number];
+
+export const shiftStaff = sqliteTable("shift_staff", {
+  id: text("id").primaryKey(),
+  reportId: text("report_id").notNull(),
+  role: text("role", { enum: SHIFT_STAFF_ROLES }).notNull(),
+  name: text("name").notNull(),
+  salaryRub: integer("salary_rub").notNull().default(0),
+});
+
+export const shiftHookahItems = sqliteTable("shift_hookah_items", {
+  id: text("id").primaryKey(),
+  reportId: text("report_id").notNull(),
+  name: text("name").notNull(),
+  qty: integer("qty").notNull(),
+});

@@ -8,6 +8,7 @@ import {
   ChevronRight,
   ClipboardCheck,
   ClipboardList,
+  ClipboardPen,
   Flame,
   History,
   LogOut,
@@ -55,7 +56,7 @@ function currentVenueSlug(pathname: string, venues: ShellVenue[]) {
   return venues.find((v) => v.slug === segment)?.slug ?? null;
 }
 
-const VENUE_SUBPAGES = ["low", "history", "supplies", "mixes", "chefs", "inventory"];
+const VENUE_SUBPAGES = ["low", "history", "supplies", "mixes", "chefs", "inventory", "shifts"];
 
 /** "/low", "/history" or "/supplies" for venue sections (including nested supply pages), else "". */
 function venueSubpage(pathname: string) {
@@ -292,6 +293,7 @@ export function StashShell({
                 aria-haspopup="dialog"
                 className={`stash-hit relative flex h-16 flex-col items-center justify-center gap-1 rounded-lg border border-transparent text-[11px] font-medium ${
                   venueSubpage(pathname) === "/supplies" ||
+                  venueSubpage(pathname) === "/shifts" ||
                   venueSubpage(pathname) === "/mixes" ||
                   venueSubpage(pathname) === "/chefs" ||
                   moreOpen
@@ -302,6 +304,7 @@ export function StashShell({
                 <Menu className="size-5" aria-hidden />
                 Ещё
                 {venueSubpage(pathname) === "/supplies" ||
+                venueSubpage(pathname) === "/shifts" ||
                 venueSubpage(pathname) === "/mixes" ||
                 venueSubpage(pathname) === "/chefs" ? (
                   <span className="absolute top-0 h-0.5 w-10 rounded-full bg-[var(--aura-glow)]" aria-hidden />
@@ -340,6 +343,12 @@ export function StashShell({
                   hint="Пересчитать полку и вписать факт"
                 />
                 <SheetLink href={`/stash/${venue.slug}/supplies`} icon={Truck} label="Поставки" hint="Все приёмки табака" />
+                <SheetLink
+                  href={`/stash/${venue.slug}/shifts`}
+                  icon={ClipboardPen}
+                  label="Смены"
+                  hint="Вставить закрытие смены: касса, команда, кальяны"
+                />
                 <SheetLink href={`/stash/${venue.slug}/mixes`} icon={Blend} label="Миксы" hint="Чаша из того, что на точке" />
                 <SheetLink
                   href={`/stash/${venue.slug}/chefs`}

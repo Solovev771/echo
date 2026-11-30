@@ -17,6 +17,9 @@ export const BACKUP_TABLES = [
   "supplies",
   "supply_lines",
   "mixes",
+  "shift_reports",
+  "shift_staff",
+  "shift_hookah_items",
   "stash_meta",
 ] as const;
 
