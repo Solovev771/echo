@@ -19,10 +19,23 @@ const moscowDate = new Intl.DateTimeFormat("ru-RU", {
   minute: "2-digit",
 });
 
-/** Cheap counts for the low page card — no row payload. */
-export const loadOrderListStats = cache(async function loadOrderListStats(venueId: string) {
+/** Cheap counts for the low page / brand card — no row payload. */
+export const loadOrderListStats = cache(async function loadOrderListStats(
+  venueId: string,
+  brandId?: string,
+) {
   const result = await raw().execute({
-    sql: `
+    sql: brandId
+      ? `
+      SELECT COUNT(*) AS total,
+        COUNT(DISTINCT f.brand_id) AS brand_count
+      FROM stock s
+      JOIN flavors f ON f.id = s.flavor_id
+      WHERE s.venue_id = ?
+        AND f.brand_id = ?
+        AND s.grams <= ?
+    `
+      : `
       SELECT COUNT(*) AS total,
         COUNT(DISTINCT f.brand_id) AS brand_count
       FROM stock s
@@ -30,7 +43,9 @@ export const loadOrderListStats = cache(async function loadOrderListStats(venueI
       WHERE s.venue_id = ?
         AND s.grams <= ?
     `,
-    args: [venueId, ORDER_LIST_MAX_GRAMS],
+    args: brandId
+      ? [venueId, brandId, ORDER_LIST_MAX_GRAMS]
+      : [venueId, ORDER_LIST_MAX_GRAMS],
   });
   const row = result.rows[0];
   return {
@@ -43,9 +58,21 @@ export const loadOrderListStats = cache(async function loadOrderListStats(venueI
 export const loadOrderList = cache(async function loadOrderList(
   venueId: string,
   venueName?: string,
+  brandId?: string,
 ): Promise<{ venueName: string; brands: OrderListBrand[]; total: number }> {
   const result = await raw().execute({
-    sql: `
+    sql: brandId
+      ? `
+      SELECT b.name AS brand_name, f.name AS flavor_name, s.grams AS grams
+      FROM stock s
+      JOIN flavors f ON f.id = s.flavor_id
+      JOIN brands b ON b.id = f.brand_id
+      WHERE s.venue_id = ?
+        AND f.brand_id = ?
+        AND s.grams <= ?
+      ORDER BY b.sort_order, b.name, s.grams, f.name
+    `
+      : `
       SELECT b.name AS brand_name, f.name AS flavor_name, s.grams AS grams
       FROM stock s
       JOIN flavors f ON f.id = s.flavor_id
@@ -54,7 +81,9 @@ export const loadOrderList = cache(async function loadOrderList(
         AND s.grams <= ?
       ORDER BY b.sort_order, b.name, s.grams, f.name
     `,
-    args: [venueId, ORDER_LIST_MAX_GRAMS],
+    args: brandId
+      ? [venueId, brandId, ORDER_LIST_MAX_GRAMS]
+      : [venueId, ORDER_LIST_MAX_GRAMS],
   });
 
   const grouped: OrderListBrand[] = [];
@@ -82,10 +111,12 @@ export function formatOrderListText(input: {
   brands: OrderListBrand[];
   total: number;
   when?: Date;
+  /** When set, header is scoped to one brand. */
+  brandTitle?: string;
 }): string {
   const when = input.when ?? new Date();
   const lines: string[] = [
-    "Список на заказ",
+    input.brandTitle ? `Заказ · ${input.brandTitle}` : "Список на заказ",
     input.venueName,
     `≤ ${ORDER_LIST_MAX_GRAMS} г · ${moscowDate.format(when)} (МСК)`,
     `Позиций: ${input.total}`,
@@ -109,12 +140,17 @@ export function formatOrderListText(input: {
   return lines.join("\n");
 }
 
-export function orderListFileName(venueSlug: string, when = new Date()): string {
+export function orderListFileName(
+  venueSlug: string,
+  when = new Date(),
+  brandSlug?: string,
+): string {
   const day = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Europe/Moscow",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
   }).format(when);
-  return `zakaz-${venueSlug}-${day}.txt`;
+  const brand = brandSlug ? `-${brandSlug.replace(/[^a-zA-Z0-9а-яА-Я_-]+/g, "").slice(0, 24)}` : "";
+  return `zakaz-${venueSlug}${brand}-${day}.txt`;
 }

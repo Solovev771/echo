@@ -10,15 +10,27 @@ export async function GET(request: Request) {
   const auth = await apiUser();
   if (!auth.ok) return auth.response;
 
-  const venueSlug = new URL(request.url).searchParams.get("venue")?.trim() ?? "";
+  const url = new URL(request.url);
+  const venueSlug = url.searchParams.get("venue")?.trim() ?? "";
+  const brandId = url.searchParams.get("brand")?.trim() || undefined;
   if (!venueSlug) return jsonError("Укажите точку", 400);
 
   const venue = await apiVenue(auth.user, venueSlug);
   if (!venue) return jsonError("Нет доступа", 403);
 
-  const list = await loadOrderList(venue.id, venue.name);
-  const text = formatOrderListText(list);
-  const filename = orderListFileName(venueSlug);
+  const list = await loadOrderList(venue.id, venue.name, brandId);
+  const brandTitle =
+    brandId && list.brands.length === 1
+      ? list.brands[0].brandName
+      : brandId
+        ? list.brands[0]?.brandName
+        : undefined;
+  const text = formatOrderListText({ ...list, brandTitle });
+  const filename = orderListFileName(
+    venueSlug,
+    new Date(),
+    brandTitle?.toLowerCase().replace(/\s+/g, "-"),
+  );
 
   return new NextResponse(text, {
     status: 200,

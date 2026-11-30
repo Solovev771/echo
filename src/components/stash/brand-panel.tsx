@@ -17,10 +17,14 @@ type FlavorRow = {
   priceKopecks: number | null;
 };
 
-type Filter = "all" | Exclude<StockLevel, "ok">;
+type Filter = "all" | "order" | Exclude<StockLevel, "ok">;
+
+/** Keep in sync with ORDER_LIST_MAX_GRAMS */
+const ORDER_MAX_G = 100;
 
 const FILTERS: { key: Filter; label: string }[] = [
   { key: "all", label: "Все" },
+  { key: "order", label: "Заказ" },
   { key: "low", label: "Мало" },
   { key: "out", label: "Нет" },
 ];
@@ -52,8 +56,9 @@ export function BrandPanel({
   const [addError, setAddError] = useState("");
 
   const counts = useMemo(() => {
-    const c = { all: initialFlavors.length, low: 0, out: 0 };
+    const c = { all: initialFlavors.length, order: 0, low: 0, out: 0 };
     for (const f of initialFlavors) {
+      if (f.grams <= ORDER_MAX_G) c.order += 1;
       const level = stockLevel(f.grams, lowGrams);
       if (level !== "ok") c[level] += 1;
     }
@@ -70,12 +75,19 @@ export function BrandPanel({
 
   const flavors = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    return initialFlavors.filter(
-      (f) =>
-        (filter === "all" || stockLevel(f.grams, lowGrams) === filter) &&
+    return initialFlavors.filter((f) => {
+      const levelOk =
+        filter === "all"
+          ? true
+          : filter === "order"
+            ? f.grams <= ORDER_MAX_G
+            : stockLevel(f.grams, lowGrams) === filter;
+      return (
+        levelOk &&
         (lineFilter === "all" || f.lineName === lineFilter) &&
-        (!needle || `${f.lineName} ${f.name}`.toLowerCase().includes(needle)),
-    );
+        (!needle || `${f.lineName} ${f.name}`.toLowerCase().includes(needle))
+      );
+    });
   }, [initialFlavors, q, filter, lineFilter, lowGrams]);
 
   const pageCount = Math.max(1, Math.ceil(flavors.length / pageSize));

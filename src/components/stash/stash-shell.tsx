@@ -359,8 +359,8 @@ export function StashShell({
                 <SheetLink
                   href={`/stash/${venue.slug}/low#zakaz`}
                   icon={ClipboardList}
-                  label="Список на заказ"
-                  hint="≤ 100 г, бренд за брендом, файл"
+                  label="Заказ"
+                  hint="≤ 100 г по всей точке; внутри бренда — свой список"
                 />
                 <SheetLink
                   href={`/stash/${venue.slug}/inventory`}

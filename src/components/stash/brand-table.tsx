@@ -10,15 +10,17 @@ export type BrandRow = {
   flavorCount: number;
   totalGrams: number;
   attention: number;
+  orderCount: number;
 };
 
-type SortKey = "name" | "flavorCount" | "totalGrams" | "attention";
+type SortKey = "name" | "flavorCount" | "totalGrams" | "attention" | "orderCount";
 
 const COLUMNS: { key: SortKey; label: string; align: "left" | "right" | "center" }[] = [
   { key: "name", label: "Бренд", align: "left" },
   { key: "flavorCount", label: "Позиций", align: "center" },
   { key: "totalGrams", label: "На складе", align: "right" },
-  { key: "attention", label: "Заканчивается", align: "center" },
+  { key: "orderCount", label: "Заказ", align: "center" },
+  { key: "attention", label: "Мало", align: "center" },
 ];
 
 export function BrandTable({ venueSlug, rows }: { venueSlug: string; rows: BrandRow[] }) {
@@ -99,6 +101,7 @@ export function BrandTable({ venueSlug, rows }: { venueSlug: string; rows: Brand
           <tbody>
             {visible.map((row) => {
               const href = `/stash/${venueSlug}/${row.id}`;
+              const orderHref = `${href}#zakaz`;
               return (
                 <tr key={row.id} className="stash-row border-t border-white/6">
                   <td className="px-4 py-3">
@@ -114,6 +117,11 @@ export function BrandTable({ venueSlug, rows }: { venueSlug: string; rows: Brand
                   <td className="px-4 py-3 text-right tabular-nums">
                     <a href={href} className="block">
                       {row.flavorCount ? formatGrams(row.totalGrams) : "—"}
+                    </a>
+                  </td>
+                  <td className="px-4 py-3 text-center">
+                    <a href={orderHref} className="inline-flex justify-center" title="Заказ по бренду">
+                      <AttentionBadge count={row.orderCount} />
                     </a>
                   </td>
                   <td className="px-4 py-3 text-center">
@@ -140,21 +148,28 @@ export function BrandTable({ venueSlug, rows }: { venueSlug: string; rows: Brand
       <ul className="md:hidden">
         {visible.map((row, i) => (
           <li key={row.id} className={i > 0 ? "border-t border-white/6" : undefined}>
-            <a
-              href={`/stash/${venueSlug}/${row.id}`}
-              className="stash-row flex min-h-14 items-center gap-3 px-4 py-3"
-            >
-              <span className="min-w-0 flex-1">
+            <div className="stash-row flex min-h-14 items-center gap-2 px-4 py-3">
+              <a href={`/stash/${venueSlug}/${row.id}`} className="min-w-0 flex-1">
                 <span className="block truncate font-semibold">{row.name}</span>
                 <span className="block text-xs text-[var(--aura-muted)] tabular-nums">
                   {row.flavorCount
                     ? `${row.flavorCount} поз. · ${formatGrams(row.totalGrams)}`
                     : "Нет ароматов"}
                 </span>
-              </span>
+              </a>
+              {row.orderCount > 0 ? (
+                <a
+                  href={`/stash/${venueSlug}/${row.id}#zakaz`}
+                  className="shrink-0 rounded-md border border-[#f0a65a]/35 bg-[var(--aura-amber)]/15 px-2 py-1 text-[11px] font-semibold text-[#f0a65a]"
+                >
+                  Заказ {row.orderCount}
+                </a>
+              ) : null}
               {row.attention > 0 ? <AttentionBadge count={row.attention} /> : null}
-              <ChevronRight className="size-4 shrink-0 text-[var(--aura-muted)]" aria-hidden />
-            </a>
+              <a href={`/stash/${venueSlug}/${row.id}`} aria-label={`Открыть ${row.name}`}>
+                <ChevronRight className="size-4 shrink-0 text-[var(--aura-muted)]" aria-hidden />
+              </a>
+            </div>
           </li>
         ))}
       </ul>

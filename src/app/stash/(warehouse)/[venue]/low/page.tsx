@@ -31,7 +31,8 @@ export default async function RunningLowPage({
         <p className="text-[11px] tracking-[0.28em] text-[#f0a65a] uppercase">{venue.name}</p>
         <h1 className="mt-1 text-2xl font-semibold md:text-3xl">Заканчивается</h1>
         <p className="mt-1 text-sm text-[var(--aura-muted)]">
-          Ароматы, которых меньше {lowGrams} г или нет совсем. Пополняйте прямо отсюда.
+          Общий заказ по точке и ароматы, которых меньше {lowGrams} г или нет совсем. Внутри бренда
+          тоже есть свой «Заказ».
         </p>
       </header>
 

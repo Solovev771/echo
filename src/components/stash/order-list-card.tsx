@@ -4,22 +4,39 @@ import { stashFetch } from "@/stash/client-fetch";
 import { Check, Copy, Download, Loader2 } from "lucide-react";
 import { useState } from "react";
 
+/** Keep in sync with ORDER_LIST_MAX_GRAMS in stash/order-list.ts */
+const ORDER_MAX_G = 100;
+
 export function OrderListCard({
   venueSlug,
   total,
   brandCount,
+  brandId,
+  brandName,
 }: {
   venueSlug: string;
   total: number;
   brandCount: number;
+  /** When set, list is only this brand. */
+  brandId?: string;
+  brandName?: string;
 }) {
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [preview, setPreview] = useState<string | null>(null);
 
+  const query =
+    `/api/stash/order-list?venue=${encodeURIComponent(venueSlug)}` +
+    (brandId ? `&brand=${encodeURIComponent(brandId)}` : "");
+
+  const title = brandName ? `Заказ · ${brandName}` : "Заказ по точке";
+  const hint = brandName
+    ? `Только этот бренд: остаток ${ORDER_MAX_G} г и меньше.`
+    : `Вся точка: всё с остатком ${ORDER_MAX_G} г и меньше, бренд за брендом.`;
+
   async function loadText() {
-    const res = await stashFetch(`/api/stash/order-list?venue=${encodeURIComponent(venueSlug)}`);
+    const res = await stashFetch(query);
     if (!res.ok) throw new Error("Не удалось получить список");
     return res.text();
   }
@@ -59,15 +76,14 @@ export function OrderListCard({
       className="scroll-mt-24 overflow-hidden rounded-2xl border border-[#f0a65a]/35 bg-[#121110]/85"
     >
       <div className="border-b border-white/8 px-4 py-3.5">
-        <h2 className="font-semibold">Список на заказ</h2>
-        <p className="mt-1 text-sm text-[var(--aura-muted)]">
-          Автоматически: всё с остатком 100 г и меньше, бренд за брендом. Скопируйте или скачайте
-          файл.
-        </p>
+        <h2 className="font-semibold">{title}</h2>
+        <p className="mt-1 text-sm text-[var(--aura-muted)]">{hint}</p>
         <p className="mt-2 text-xs text-[var(--aura-muted)]">
           {total === 0
             ? "Сейчас заказывать нечего"
-            : `${total} поз. · ${brandCount} бренд.`}
+            : brandId
+              ? `${total} поз. в этом бренде`
+              : `${total} поз. · ${brandCount} бренд.`}
         </p>
       </div>
       <div className="flex flex-wrap gap-2 px-4 py-3">
@@ -87,7 +103,7 @@ export function OrderListCard({
           {copied ? "Скопировано" : "Скопировать"}
         </button>
         <a
-          href={`/api/stash/order-list?venue=${encodeURIComponent(venueSlug)}`}
+          href={query}
           download
           aria-label="Скачать список на заказ в формате txt"
           className="stash-hit inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-white/12 bg-white/5 px-3 text-sm font-medium sm:flex-none"

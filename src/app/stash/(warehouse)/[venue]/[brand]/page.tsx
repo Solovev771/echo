@@ -2,9 +2,11 @@ import { AlertTriangle, ArrowLeft, ChevronLeft, ChevronRight, Package, Scale } f
 import { redirect } from "next/navigation";
 import { BrandMenu } from "@/components/stash/brand-admin";
 import { BrandPanel } from "@/components/stash/brand-panel";
+import { OrderListCard } from "@/components/stash/order-list-card";
 import { StatCard } from "@/components/stash/stat-card";
 import { requireVenueAccess } from "@/stash/access";
 import { raw } from "@/stash/db";
+import { loadOrderListStats } from "@/stash/order-list";
 import { formatGrams } from "@/stash/stock-summary";
 import { isLowStockGrams, LOW_STOCK_GRAMS, stockLevel } from "@/stash/stock-level";
 
@@ -17,7 +19,7 @@ export default async function BrandPage({
   const { user, venue } = await requireVenueAccess(slug);
 
   // Brands with stock at this venue only (for prev/next) + this brand's shelf in parallel.
-  const [navResult, shelfResult, brandResult] = await Promise.all([
+  const [navResult, shelfResult, brandResult, orderStats] = await Promise.all([
     raw().execute({
       sql: `
         SELECT DISTINCT b.id AS id, b.name AS name, b.sort_order AS sort_order
@@ -45,6 +47,7 @@ export default async function BrandPage({
       sql: `SELECT id, name FROM brands WHERE id = ? LIMIT 1`,
       args: [brandId],
     }),
+    loadOrderListStats(venue.id, brandId),
   ]);
 
   const brandRow = brandResult.rows[0];
@@ -116,8 +119,28 @@ export default async function BrandPage({
       <div className="grid grid-cols-3 gap-2 md:gap-3">
         <StatCard icon={Package} label="Позиций" value={String(rows.length)} />
         <StatCard icon={Scale} label="На складе" value={formatGrams(totalGrams)} tone="green" />
-        <StatCard icon={AlertTriangle} label="Мало / нет" value={String(attention)} tone="amber" />
+        <StatCard
+          icon={AlertTriangle}
+          label="Мало / нет"
+          value={String(attention)}
+          tone="amber"
+          href={`#zakaz`}
+        />
       </div>
+
+      <OrderListCard
+        venueSlug={slug}
+        brandId={brand.id}
+        brandName={brand.name}
+        total={orderStats.total}
+        brandCount={orderStats.brandCount}
+      />
+      <p className="text-center text-xs text-[var(--aura-muted)]">
+        Общий заказ по всей точке —{" "}
+        <a href={`/stash/${slug}/low#zakaz`} className="text-[#f0a65a] hover:underline">
+          Заканчивается → Заказ
+        </a>
+      </p>
 
       <BrandPanel venueSlug={slug} brandId={brand.id} initialFlavors={rows} lowGrams={lowGrams} />
     </div>

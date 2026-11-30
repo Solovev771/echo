@@ -26,7 +26,8 @@ export default async function VenueBrandsPage({
             WHEN v.low_grams IN (50, 100, 200) THEN v.low_grams
             ELSE 50
           END THEN 1 ELSE 0 END) AS low_count,
-        SUM(CASE WHEN s.grams <= 0 THEN 1 ELSE 0 END) AS out_count
+        SUM(CASE WHEN s.grams <= 0 THEN 1 ELSE 0 END) AS out_count,
+        SUM(CASE WHEN s.grams <= 100 THEN 1 ELSE 0 END) AS order_count
       FROM brands b
       JOIN flavors f ON f.brand_id = b.id
       JOIN stock s ON s.flavor_id = f.id AND s.venue_id = ?
@@ -50,6 +51,7 @@ export default async function VenueBrandsPage({
     const grams = Number(row.total_grams ?? 0);
     const low = Number(row.low_count ?? 0);
     const out = Number(row.out_count ?? 0);
+    const orderCount = Number(row.order_count ?? 0);
     brandCount += 1;
     flavorCount += fc;
     totalGrams += grams;
@@ -61,6 +63,7 @@ export default async function VenueBrandsPage({
       flavorCount: fc,
       totalGrams: grams,
       attention: low + out,
+      orderCount,
     });
   }
 
@@ -86,7 +89,7 @@ export default async function VenueBrandsPage({
               className="stash-hit flex h-11 items-center gap-1.5 rounded-xl border border-white/12 bg-white/5 px-4 text-sm font-semibold md:h-10"
             >
               <ClipboardList className="size-4" aria-hidden />
-              Список на заказ
+              Заказ
             </a>
             <a
               href={`/stash/${venue.slug}/supplies/new`}
