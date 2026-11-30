@@ -1,8 +1,9 @@
 import { redirect } from "next/navigation";
+import { ChangePasswordForm } from "@/components/stash/change-password-form";
 import { listVenuesForUser, requireUser } from "@/stash/access";
+import { HOOKAH_MENU } from "@/stash/hookah-menu";
 import { formatRub, formatShiftDate } from "@/stash/shift-parse";
 import { getKmPersonalStats } from "@/stash/shifts";
-import { HOOKAH_MENU } from "@/stash/hookah-menu";
 
 export const dynamic = "force-dynamic";
 
@@ -115,6 +116,11 @@ export default async function MyShiftsPage() {
           </details>
         </>
       )}
+
+      <section className="rounded-2xl border border-white/10 bg-[#121110]/85 p-4">
+        <h2 className="mb-3 text-sm font-semibold">Сменить пароль</h2>
+        <ChangePasswordForm />
+      </section>
     </div>
   );
 }
