@@ -103,7 +103,7 @@ export function ShiftForm({ venueSlug }: { venueSlug: string }) {
             </ul>
             <p className="mt-2 text-[11px] leading-snug text-[var(--aura-muted)]">
               {parsed.staff.filter((s) => s.role === "km").length === 1
-                ? `Один Км: 13% от кассы, но не меньше ${formatRub(5500)} (сейчас ${formatRub(kmSalaryRub(parsed.totalCashRub, 1))}).`
+                ? `Один Км: 13% от кальянной кассы (${formatKopecksAsRub(parsed.hookahCashKopecks)}), но не меньше ${formatRub(5500)} → ${formatRub(kmSalaryRub(parsed.hookahCashRub, 1))}.`
                 : `Двое и больше Км: фиксировано ${formatRub(5500)} каждому.`}
             </p>
           </div>

@@ -65,7 +65,7 @@ export default async function ShiftReportPage({
         </ul>
         <p className="border-t border-white/8 px-4 py-2.5 text-[11px] text-[var(--aura-muted)]">
           {km.length === 1
-            ? "Один Км: 13% от кассы, минимум 5 500 ₽."
+            ? "Один Км: 13% от суммы «Итого кальяны», минимум 5 500 ₽."
             : "Двое и больше Км: по 5 500 ₽ каждому."}
         </p>
       </section>

@@ -47,10 +47,14 @@ function parseDateRu(raw: string): string | null {
   return `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 }
 
-export function kmSalaryRub(totalCashRub: number, kmCount: number): number {
+/**
+ * KM pay: one master → 13% of hookah cash («Итого кальяны»), floor 5500;
+ * two or more → fixed 5500 each.
+ */
+export function kmSalaryRub(hookahCashRub: number, kmCount: number): number {
   if (kmCount <= 0) return 0;
   if (kmCount === 1) {
-    const pct = Math.round(totalCashRub * KM_PERCENT);
+    const pct = Math.round(hookahCashRub * KM_PERCENT);
     return Math.max(FIXED_KM_SALARY, pct);
   }
   return FIXED_KM_SALARY;
@@ -92,12 +96,6 @@ export function parseShiftText(text: string): { ok: true; data: ParsedShift } | 
   }
   if (kmNames.length === 0) return { ok: false, error: "Не нашёл кальянных мастеров («Км - …»)" };
 
-  const salary = kmSalaryRub(totalCashRub, kmNames.length);
-  const staff: ParsedShiftStaff[] = [
-    { role: "admin", name: adminName, salaryRub: 0 },
-    ...kmNames.map((name) => ({ role: "km" as const, name, salaryRub: salary })),
-  ];
-
   const hookahMatch = raw.match(
     /Итого\s+кальяны?\s*[:：]?\s*(\d+)\s*шт\.?\s*(?:\(([^)]+)\))?/i,
   );
@@ -111,6 +109,13 @@ export function parseShiftText(text: string): { ok: true; data: ParsedShift } | 
     return { ok: false, error: "Кальянная касса не разобралась" };
   }
   const hookahCashKopecks = Math.round(hookahCash * 100);
+
+  // One KM: % of hookah cash (not the full register). Two+: fixed 5500 each.
+  const salary = kmSalaryRub(hookahCash, kmNames.length);
+  const staff: ParsedShiftStaff[] = [
+    { role: "admin", name: adminName, salaryRub: 0 },
+    ...kmNames.map((name) => ({ role: "km" as const, name, salaryRub: salary })),
+  ];
 
   const items: ParsedShiftItem[] = [];
   const afterHookah = raw.slice(hookahMatch.index! + hookahMatch[0].length);
