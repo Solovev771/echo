@@ -68,7 +68,7 @@ export default async function ShiftStatsPage({
             <StatTile label="Смен" value={String(stats.shiftCount)} />
             <StatTile label="Средняя касса" value={money(stats.avgCashRub)} accent />
             <StatTile
-              label="Средний кальян"
+              label="Ср. цена кальяна"
               value={stats.avgHookahPriceRub == null ? "—" : money(stats.avgHookahPriceRub)}
             />
             <StatTile
@@ -79,7 +79,9 @@ export default async function ShiftStatsPage({
 
           <p className="text-xs text-[var(--aura-muted)]">
             Сумма касс {money(stats.totalCashRub)} · кальянная касса{" "}
-            {formatKopecksAsRub(stats.totalHookahCashKopecks)}
+            {formatKopecksAsRub(stats.totalHookahCashKopecks)}. Ср. цена кальяна = кальянная касса
+            за период ÷ число отданных кальянов
+            {stats.avgHookahPriceRub != null ? ` → ${money(stats.avgHookahPriceRub)}` : ""}.
           </p>
 
           <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#121110]/85">

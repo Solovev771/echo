@@ -27,6 +27,24 @@ export type ParsedShift = {
 const FIXED_KM_SALARY = 5500;
 const KM_PERCENT = 0.13;
 
+/** Diminutives / spelling variants → one display name for the same master. */
+const KM_NAME_ALIASES: Record<string, string> = {
+  даня: "Даниил",
+  даниил: "Даниил",
+  данил: "Даниил",
+  миша: "Михаил",
+  михаил: "Михаил",
+  михаила: "Михаил",
+};
+
+/** Collapse «Даня»/«Даниил», «Миша»/«Михаил», etc. */
+export function normalizeKmName(raw: string): string {
+  const trimmed = raw.replace(/[✔️✅]/g, "").trim().replace(/\s+/g, " ");
+  if (!trimmed) return trimmed;
+  const key = trimmed.toLowerCase();
+  return KM_NAME_ALIASES[key] ?? trimmed;
+}
+
 /** «210520» or «97 323,09» → number */
 export function parseRuNumber(raw: string): number {
   const cleaned = raw
@@ -90,23 +108,28 @@ export function parseShiftText(text: string): { ok: true; data: ParsedShift } | 
   for (const line of raw.split("\n")) {
     const m = line.match(/^\s*Км\s*[-–—:：]\s*(.+?)\s*$/i);
     if (m) {
-      const name = m[1].replace(/[✔️✅]/g, "").trim();
+      const name = normalizeKmName(m[1]);
       if (name) kmNames.push(name);
     }
   }
   if (kmNames.length === 0) return { ok: false, error: "Не нашёл кальянных мастеров («Км - …»)" };
 
+  // «41 шт (97323,09)» or «22шт - 52460,48» / «15шт- 33840»
   const hookahMatch = raw.match(
-    /Итого\s+кальяны?\s*[:：]?\s*(\d+)\s*шт\.?\s*(?:\(([^)]+)\))?/i,
+    /Итого\s+кальяны?\s*[:：]?\s*(\d+)\s*шт\.?\s*(?:\(([^)]+)\)|[-–—:：]\s*([\d\s\u00a0]+(?:[.,]\d+)?))?/i,
   );
   if (!hookahMatch) return { ok: false, error: "Не нашёл «Итого кальяны: N шт (сумма)»" };
   const hookahCount = Number(hookahMatch[1]);
-  const hookahCash = hookahMatch[2] ? parseRuNumber(hookahMatch[2]) : 0;
+  const cashRaw = (hookahMatch[2] || hookahMatch[3] || "").trim();
+  const hookahCash = cashRaw ? parseRuNumber(cashRaw) : 0;
   if (!Number.isFinite(hookahCount) || hookahCount < 0) {
     return { ok: false, error: "Количество кальянов не разобралось" };
   }
   if (!Number.isFinite(hookahCash) || hookahCash < 0) {
     return { ok: false, error: "Кальянная касса не разобралась" };
+  }
+  if (!cashRaw) {
+    return { ok: false, error: "Нет суммы в «Итого кальяны» (нужны скобки или «шт - сумма»)" };
   }
   const hookahCashKopecks = Math.round(hookahCash * 100);
 

@@ -1,7 +1,7 @@
 import { desc, eq, inArray } from "drizzle-orm";
 import { db } from "./db";
 import { id } from "./ids";
-import { parseShiftText, type ParsedShift } from "./shift-parse";
+import { normalizeKmName, parseShiftText, type ParsedShift } from "./shift-parse";
 import { shiftHookahItems, shiftReports, shiftStaff } from "./schema";
 
 export type ShiftListRow = {
@@ -246,7 +246,7 @@ export async function getShiftStats(venueId: string): Promise<ShiftStats> {
   const kmMap = new Map<string, { shifts: number; totalSalaryRub: number }>();
   for (const s of staff) {
     if (s.role !== "km") continue;
-    const key = s.name.trim();
+    const key = normalizeKmName(s.name);
     const cur = kmMap.get(key) ?? { shifts: 0, totalSalaryRub: 0 };
     cur.shifts += 1;
     cur.totalSalaryRub += s.salaryRub;
@@ -269,10 +269,17 @@ export async function getShiftStats(venueId: string): Promise<ShiftStats> {
   let totalCashRub = 0;
   let totalHookahCount = 0;
   let totalHookahCashKopecks = 0;
+  // Avg hookah price = Σ кальянная касса / Σ отданные кальяны (только смены с суммой).
+  let pricedHookahCount = 0;
+  let pricedHookahCashKopecks = 0;
   for (const r of rows) {
     totalCashRub += r.totalCashRub;
     totalHookahCount += r.hookahCount;
     totalHookahCashKopecks += r.hookahCashKopecks;
+    if (r.hookahCashKopecks > 0 && r.hookahCount > 0) {
+      pricedHookahCount += r.hookahCount;
+      pricedHookahCashKopecks += r.hookahCashKopecks;
+    }
     const wd = weekdayFromShiftDate(r.shiftDate);
     const bucket = wdMap.get(wd) ?? { shifts: 0, cash: 0, hookahCash: 0 };
     bucket.shifts += 1;
@@ -317,8 +324,8 @@ export async function getShiftStats(venueId: string): Promise<ShiftStats> {
     totalHookahCount,
     totalHookahCashKopecks,
     avgHookahPriceRub:
-      totalHookahCount > 0
-        ? Math.round(totalHookahCashKopecks / 100 / totalHookahCount)
+      pricedHookahCount > 0
+        ? Math.round(pricedHookahCashKopecks / 100 / pricedHookahCount)
         : null,
     km,
     items: itemRows,

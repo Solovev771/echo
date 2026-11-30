@@ -11,7 +11,7 @@ import { SEED_BRANDS, SEED_VENUES } from "./seed-brands";
 let ready: Promise<void> | null = null;
 
 /** Bump when the tables or the seed change. A matching value skips the migration round trips. */
-const SCHEMA_VERSION = "14";
+const SCHEMA_VERSION = "15";
 
 async function schemaIsCurrent() {
   try {
@@ -479,7 +479,7 @@ export async function ensureStash() {
           return;
         }
         await migrate();
-        // v14: re-parse saved shift reports so KM pay uses «Итого кальяны», not full cash.
+        // v15: re-parse «шт - сумма», merge Даня/Даниил & Миша/Михаил, fix hookah cash.
         const { reparseAllShiftReports } = await import("./shifts");
         await reparseAllShiftReports();
         // Mark current BEFORE seed so parallel cold starts do not all re-migrate
