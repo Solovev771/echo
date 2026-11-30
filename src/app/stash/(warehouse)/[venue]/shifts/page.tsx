@@ -1,4 +1,4 @@
-import { ClipboardPen, Eye, Pencil, Plus } from "lucide-react";
+import { BarChart3, ClipboardPen, Eye, Pencil, Plus } from "lucide-react";
 import { requireVenueAccess } from "@/stash/access";
 import { moscowDate } from "@/stash/format";
 import {
@@ -24,10 +24,21 @@ export default async function ShiftsPage({
     <div className="max-w-3xl space-y-6">
       <header>
         <p className="text-[11px] tracking-[0.28em] text-[#f0a65a] uppercase">{venue.name}</p>
-        <h1 className="mt-1 text-2xl font-semibold md:text-3xl">Смены</h1>
-        <p className="mt-1 text-sm text-[var(--aura-muted)]">
-          Вставьте текст закрытия смены — сайт разберёт кассу, команду, ЗП и кальяны.
-        </p>
+        <div className="mt-1 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-semibold md:text-3xl">Смены</h1>
+            <p className="mt-1 text-sm text-[var(--aura-muted)]">
+              Вставьте текст закрытия смены — сайт разберёт кассу, команду, ЗП и кальяны.
+            </p>
+          </div>
+          <a
+            href={`/stash/${slug}/shifts/stats`}
+            className="stash-hit inline-flex h-10 items-center gap-1.5 rounded-xl border border-[var(--aura-amber)]/40 bg-[var(--aura-amber)]/10 px-3 text-sm text-[#f0a65a]"
+          >
+            <BarChart3 className="size-3.5" aria-hidden />
+            Статистика
+          </a>
+        </div>
       </header>
 
       <section className="rounded-2xl border border-white/10 bg-[#121110]/85 p-4 md:p-5">

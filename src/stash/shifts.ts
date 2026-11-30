@@ -167,6 +167,165 @@ export async function updateShiftReport(input: {
   return input.reportId;
 }
 
+const WEEKDAY_LABELS = [
+  "воскресенье",
+  "понедельник",
+  "вторник",
+  "среда",
+  "четверг",
+  "пятница",
+  "суббота",
+] as const;
+
+/** Monday-first order for charts. */
+const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
+
+function weekdayFromShiftDate(iso: string): number {
+  // shift_date is a civil calendar day (YYYY-MM-DD); UTC noon keeps the weekday stable.
+  const [y, m, d] = iso.split("-").map(Number);
+  if (!y || !m || !d) return 0;
+  return new Date(Date.UTC(y, m - 1, d, 12)).getUTCDay();
+}
+
+export type ShiftStats = {
+  shiftCount: number;
+  totalCashRub: number;
+  avgCashRub: number;
+  totalHookahCount: number;
+  totalHookahCashKopecks: number;
+  avgHookahPriceRub: number | null;
+  km: Array<{
+    name: string;
+    shifts: number;
+    totalSalaryRub: number;
+    avgSalaryRub: number;
+  }>;
+  items: Array<{ name: string; qty: number; share: number }>;
+  weekdays: Array<{
+    weekday: number;
+    label: string;
+    shifts: number;
+    avgCashRub: number;
+    totalCashRub: number;
+    avgHookahCashRub: number;
+  }>;
+};
+
+export async function getShiftStats(venueId: string): Promise<ShiftStats> {
+  const rows = await db().query.shiftReports.findMany({
+    where: eq(shiftReports.venueId, venueId),
+    orderBy: [desc(shiftReports.shiftDate)],
+  });
+  if (rows.length === 0) {
+    return {
+      shiftCount: 0,
+      totalCashRub: 0,
+      avgCashRub: 0,
+      totalHookahCount: 0,
+      totalHookahCashKopecks: 0,
+      avgHookahPriceRub: null,
+      km: [],
+      items: [],
+      weekdays: WEEKDAY_ORDER.map((weekday) => ({
+        weekday,
+        label: WEEKDAY_LABELS[weekday],
+        shifts: 0,
+        avgCashRub: 0,
+        totalCashRub: 0,
+        avgHookahCashRub: 0,
+      })),
+    };
+  }
+
+  const ids = rows.map((r) => r.id);
+  const [staff, items] = await Promise.all([
+    db().query.shiftStaff.findMany({ where: inArray(shiftStaff.reportId, ids) }),
+    db().query.shiftHookahItems.findMany({ where: inArray(shiftHookahItems.reportId, ids) }),
+  ]);
+
+  const kmMap = new Map<string, { shifts: number; totalSalaryRub: number }>();
+  for (const s of staff) {
+    if (s.role !== "km") continue;
+    const key = s.name.trim();
+    const cur = kmMap.get(key) ?? { shifts: 0, totalSalaryRub: 0 };
+    cur.shifts += 1;
+    cur.totalSalaryRub += s.salaryRub;
+    kmMap.set(key, cur);
+  }
+
+  const itemMap = new Map<string, number>();
+  let itemsTotal = 0;
+  for (const item of items) {
+    const key = item.name.trim();
+    itemMap.set(key, (itemMap.get(key) ?? 0) + item.qty);
+    itemsTotal += item.qty;
+  }
+
+  const wdMap = new Map<number, { shifts: number; cash: number; hookahCash: number }>();
+  for (const w of WEEKDAY_ORDER) {
+    wdMap.set(w, { shifts: 0, cash: 0, hookahCash: 0 });
+  }
+
+  let totalCashRub = 0;
+  let totalHookahCount = 0;
+  let totalHookahCashKopecks = 0;
+  for (const r of rows) {
+    totalCashRub += r.totalCashRub;
+    totalHookahCount += r.hookahCount;
+    totalHookahCashKopecks += r.hookahCashKopecks;
+    const wd = weekdayFromShiftDate(r.shiftDate);
+    const bucket = wdMap.get(wd) ?? { shifts: 0, cash: 0, hookahCash: 0 };
+    bucket.shifts += 1;
+    bucket.cash += r.totalCashRub;
+    bucket.hookahCash += r.hookahCashKopecks;
+    wdMap.set(wd, bucket);
+  }
+
+  const km = [...kmMap.entries()]
+    .map(([name, v]) => ({
+      name,
+      shifts: v.shifts,
+      totalSalaryRub: v.totalSalaryRub,
+      avgSalaryRub: Math.round(v.totalSalaryRub / Math.max(1, v.shifts)),
+    }))
+    .sort((a, b) => b.totalSalaryRub - a.totalSalaryRub);
+
+  const itemRows = [...itemMap.entries()]
+    .map(([name, qty]) => ({
+      name,
+      qty,
+      share: itemsTotal > 0 ? qty / itemsTotal : 0,
+    }))
+    .sort((a, b) => b.qty - a.qty);
+
+  const weekdays = WEEKDAY_ORDER.map((weekday) => {
+    const b = wdMap.get(weekday)!;
+    return {
+      weekday,
+      label: WEEKDAY_LABELS[weekday],
+      shifts: b.shifts,
+      avgCashRub: b.shifts ? Math.round(b.cash / b.shifts) : 0,
+      totalCashRub: b.cash,
+      avgHookahCashRub: b.shifts ? Math.round(b.hookahCash / b.shifts / 100) : 0,
+    };
+  });
+
+  return {
+    shiftCount: rows.length,
+    totalCashRub,
+    avgCashRub: Math.round(totalCashRub / rows.length),
+    totalHookahCount,
+    totalHookahCashKopecks,
+    avgHookahPriceRub:
+      totalHookahCount > 0
+        ? Math.round(totalHookahCashKopecks / 100 / totalHookahCount)
+        : null,
+    km,
+    items: itemRows,
+    weekdays,
+  };
+}
+
 /**
  * Re-parse every saved report from raw_text so KM salaries use hookah cash (13%),
  * not the whole register. Safe to run repeatedly.

@@ -1,0 +1,202 @@
+import { BarChart3, ClipboardPen } from "lucide-react";
+import { requireVenueAccess } from "@/stash/access";
+import {
+  formatKopecksAsRub,
+  formatRub,
+} from "@/stash/shift-parse";
+import { getShiftStats } from "@/stash/shifts";
+
+export const dynamic = "force-dynamic";
+
+function money(n: number) {
+  return formatRub(Math.round(n));
+}
+
+function pct(share: number) {
+  return `${Math.round(share * 1000) / 10}%`;
+}
+
+export default async function ShiftStatsPage({
+  params,
+}: {
+  params: Promise<{ venue: string }>;
+}) {
+  const { venue: slug } = await params;
+  const { venue } = await requireVenueAccess(slug);
+  const stats = await getShiftStats(venue.id);
+  const maxWeekCash = Math.max(...stats.weekdays.map((w) => w.avgCashRub), 1);
+  const maxItemQty = Math.max(...stats.items.map((i) => i.qty), 1);
+
+  return (
+    <div className="max-w-3xl space-y-6">
+      <header>
+        <p className="text-[11px] tracking-[0.28em] text-[#f0a65a] uppercase">{venue.name}</p>
+        <div className="mt-1 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-semibold md:text-3xl">Статистика смен</h1>
+            <p className="mt-1 text-sm text-[var(--aura-muted)]">
+              По всем сохранённым отчётам этой точки.
+            </p>
+          </div>
+          <a
+            href={`/stash/${slug}/shifts`}
+            className="stash-hit inline-flex h-10 items-center gap-1.5 rounded-xl border border-white/12 bg-white/5 px-3 text-sm"
+          >
+            <ClipboardPen className="size-3.5" aria-hidden />
+            К отчётам
+          </a>
+        </div>
+      </header>
+
+      {stats.shiftCount === 0 ? (
+        <div className="flex flex-col items-center gap-2 rounded-2xl border border-white/10 bg-[#121110]/85 px-6 py-10 text-center">
+          <BarChart3 className="size-9 text-[var(--aura-muted)]" aria-hidden />
+          <p className="font-semibold">Пока нечего считать</p>
+          <p className="max-w-xs text-sm text-[var(--aura-muted)]">
+            Сохраните хотя бы одну смену — здесь появятся ЗП, позиции и средние.
+          </p>
+          <a
+            href={`/stash/${slug}/shifts`}
+            className="mt-2 text-sm text-[#f0a65a] hover:underline"
+          >
+            Добавить отчёт
+          </a>
+        </div>
+      ) : (
+        <>
+          <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <StatTile label="Смен" value={String(stats.shiftCount)} />
+            <StatTile label="Средняя касса" value={money(stats.avgCashRub)} accent />
+            <StatTile
+              label="Средний кальян"
+              value={stats.avgHookahPriceRub == null ? "—" : money(stats.avgHookahPriceRub)}
+            />
+            <StatTile
+              label="Кальянов всего"
+              value={stats.totalHookahCount.toLocaleString("ru-RU")}
+            />
+          </section>
+
+          <p className="text-xs text-[var(--aura-muted)]">
+            Сумма касс {money(stats.totalCashRub)} · кальянная касса{" "}
+            {formatKopecksAsRub(stats.totalHookahCashKopecks)}
+          </p>
+
+          <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#121110]/85">
+            <h2 className="border-b border-white/8 px-4 py-3 text-sm font-semibold">
+              Зарплата Км
+            </h2>
+            {stats.km.length === 0 ? (
+              <p className="px-4 py-6 text-sm text-[var(--aura-muted)]">Нет данных по мастерам</p>
+            ) : (
+              <ul className="divide-y divide-white/6 text-sm">
+                {stats.km.map((k) => (
+                  <li key={k.name} className="flex items-center justify-between gap-3 px-4 py-3">
+                    <span className="min-w-0">
+                      <span className="block font-medium">{k.name}</span>
+                      <span className="block text-[11px] text-[var(--aura-muted)]">
+                        {k.shifts}{" "}
+                        {k.shifts === 1 ? "смена" : k.shifts < 5 ? "смены" : "смен"} · ср.{" "}
+                        {money(k.avgSalaryRub)}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-right font-semibold tabular-nums text-[#f0a65a]">
+                      {money(k.totalSalaryRub)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#121110]/85">
+            <h2 className="border-b border-white/8 px-4 py-3 text-sm font-semibold">
+              Отданные позиции
+            </h2>
+            {stats.items.length === 0 ? (
+              <p className="px-4 py-6 text-sm text-[var(--aura-muted)]">Позиций в отчётах нет</p>
+            ) : (
+              <ul className="divide-y divide-white/6 text-sm">
+                {stats.items.map((item) => (
+                  <li key={item.name} className="px-4 py-3">
+                    <div className="mb-1.5 flex items-center justify-between gap-3">
+                      <span className="font-medium">{item.name}</span>
+                      <span className="tabular-nums text-[var(--aura-muted)]">
+                        {item.qty} шт · {pct(item.share)}
+                      </span>
+                    </div>
+                    <div className="h-1.5 overflow-hidden rounded-full bg-white/8">
+                      <div
+                        className="h-full rounded-full bg-[#f0a65a]/80"
+                        style={{ width: `${Math.max(4, (item.qty / maxItemQty) * 100)}%` }}
+                      />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#121110]/85">
+            <h2 className="border-b border-white/8 px-4 py-3 text-sm font-semibold">
+              Касса по дням недели
+            </h2>
+            <p className="border-b border-white/6 px-4 py-2 text-[11px] text-[var(--aura-muted)]">
+              Средняя общая касса за смены в этот день · сколько смен учтено
+            </p>
+            <ul className="divide-y divide-white/6 text-sm">
+              {stats.weekdays.map((w) => (
+                <li key={w.weekday} className="px-4 py-3">
+                  <div className="mb-1.5 flex items-center justify-between gap-3">
+                    <span className="capitalize">{w.label}</span>
+                    <span className="text-right tabular-nums">
+                      {w.shifts === 0 ? (
+                        <span className="text-[var(--aura-muted)]">—</span>
+                      ) : (
+                        <>
+                          <span className="font-semibold text-[#f0a65a]">{money(w.avgCashRub)}</span>
+                          <span className="ml-2 text-[11px] text-[var(--aura-muted)]">
+                            {w.shifts} см · кальяны ср. {money(w.avgHookahCashRub)}
+                          </span>
+                        </>
+                      )}
+                    </span>
+                  </div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-white/8">
+                    <div
+                      className="h-full rounded-full bg-white/35"
+                      style={{
+                        width: w.shifts === 0 ? "0%" : `${Math.max(4, (w.avgCashRub / maxWeekCash) * 100)}%`,
+                      }}
+                    />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </>
+      )}
+    </div>
+  );
+}
+
+function StatTile({
+  label,
+  value,
+  accent,
+}: {
+  label: string;
+  value: string;
+  accent?: boolean;
+}) {
+  return (
+    <div className="rounded-2xl border border-white/10 bg-[#121110]/85 px-3 py-3">
+      <p className="text-[11px] text-[var(--aura-muted)]">{label}</p>
+      <p
+        className={`mt-1 text-lg font-semibold tabular-nums ${accent ? "text-[#f0a65a]" : ""}`}
+      >
+        {value}
+      </p>
+    </div>
+  );
+}
