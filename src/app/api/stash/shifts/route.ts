@@ -2,7 +2,12 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { apiUser, apiVenue, jsonError, readBody } from "@/stash/api";
 import { parseShiftText } from "@/stash/shift-parse";
-import { createShiftReport, listShiftReports, updateShiftReport } from "@/stash/shifts";
+import {
+  createShiftReport,
+  deleteShiftReport,
+  listShiftReports,
+  updateShiftReport,
+} from "@/stash/shifts";
 
 export const maxDuration = 30;
 
@@ -15,6 +20,11 @@ const patchSchema = z.object({
   venueSlug: z.string().trim().min(1).max(40),
   reportId: z.string().trim().min(1).max(80),
   text: z.string().trim().min(10).max(20_000),
+});
+
+const deleteSchema = z.object({
+  venueSlug: z.string().trim().min(1).max(40),
+  reportId: z.string().trim().min(1).max(80),
 });
 
 export async function GET(request: Request) {
@@ -76,6 +86,25 @@ export async function PATCH(request: Request) {
   } catch (err) {
     const message = err instanceof Error ? err.message : "Не удалось обновить смену";
     console.error("[stash/shifts PATCH]", message);
+    const status = message.includes("не найден") ? 404 : 500;
+    return jsonError(message, status);
+  }
+}
+
+export async function DELETE(request: Request) {
+  const auth = await apiUser("admin");
+  if (!auth.ok) return auth.response;
+  const body = await readBody(request, deleteSchema, "Укажите отчёт");
+  if (!body.ok) return body.response;
+  const venue = await apiVenue(auth.user, body.data.venueSlug);
+  if (!venue) return jsonError("Точка не найдена", 404);
+
+  try {
+    const reportId = await deleteShiftReport(body.data.reportId, venue.id);
+    return NextResponse.json({ ok: true, id: reportId });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Не удалось удалить отчёт";
+    console.error("[stash/shifts DELETE]", message);
     const status = message.includes("не найден") ? 404 : 500;
     return jsonError(message, status);
   }

@@ -168,6 +168,19 @@ export async function updateShiftReport(input: {
   return input.reportId;
 }
 
+export async function deleteShiftReport(reportId: string, venueId: string) {
+  const existing = await db().query.shiftReports.findFirst({
+    where: eq(shiftReports.id, reportId),
+  });
+  if (!existing || existing.venueId !== venueId) {
+    throw new Error("Отчёт не найден");
+  }
+  await db().delete(shiftStaff).where(eq(shiftStaff.reportId, reportId));
+  await db().delete(shiftHookahItems).where(eq(shiftHookahItems.reportId, reportId));
+  await db().delete(shiftReports).where(eq(shiftReports.id, reportId));
+  return reportId;
+}
+
 const WEEKDAY_LABELS = [
   "воскресенье",
   "понедельник",

@@ -7,6 +7,7 @@ import {
   formatShiftDate,
 } from "@/stash/shift-parse";
 import { listShiftReports } from "@/stash/shifts";
+import { ShiftDeleteButton } from "@/components/stash/shift-delete-button";
 import { ShiftForm } from "@/components/stash/shift-form";
 
 export const dynamic = "force-dynamic";
@@ -142,6 +143,11 @@ export default async function ShiftsPage({
                         <Pencil className="size-3.5" aria-hidden />
                         Править
                       </a>
+                      <ShiftDeleteButton
+                        venueSlug={slug}
+                        reportId={row.id}
+                        shiftLabel={formatShiftDate(row.shiftDate)}
+                      />
                     </div>
                   </div>
                 </li>

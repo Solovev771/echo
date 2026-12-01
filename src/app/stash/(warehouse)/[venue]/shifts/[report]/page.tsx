@@ -7,6 +7,7 @@ import {
   formatShiftDate,
 } from "@/stash/shift-parse";
 import { getShiftReport } from "@/stash/shifts";
+import { ShiftDeleteButton } from "@/components/stash/shift-delete-button";
 
 export const dynamic = "force-dynamic";
 
@@ -38,12 +39,19 @@ export default async function ShiftReportPage({
               Внёс {row.userName} · {moscowDate(row.createdAt)}, {moscowTime(row.createdAt)}
             </p>
           </div>
-          <a
-            href={`/stash/${slug}/shifts/${row.id}/edit`}
-            className="stash-hit inline-flex h-10 items-center rounded-xl border border-[var(--aura-amber)]/40 bg-[var(--aura-amber)]/10 px-3 text-sm text-[#f0a65a]"
-          >
-            Править
-          </a>
+          <div className="flex flex-wrap gap-2">
+            <a
+              href={`/stash/${slug}/shifts/${row.id}/edit`}
+              className="stash-hit inline-flex h-10 items-center rounded-xl border border-[var(--aura-amber)]/40 bg-[var(--aura-amber)]/10 px-3 text-sm text-[#f0a65a]"
+            >
+              Править
+            </a>
+            <ShiftDeleteButton
+              venueSlug={slug}
+              reportId={row.id}
+              shiftLabel={formatShiftDate(row.shiftDate)}
+            />
+          </div>
         </div>
       </header>
 
