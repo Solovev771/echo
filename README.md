@@ -66,6 +66,24 @@
 - Админ: страница **Сотрудники** → блок «Резервные копии» → «Сделать сейчас» / «Скачать».
 - Для выгрузки по API (скрипты) задайте `CRON_SECRET` в Vercel.
 
+### Помощники сайта (SEO / UX / мониторинг)
+
+На стек **Next.js + Vercel** из короткого списка поставлены только подходящие:
+
+| Что | Зачем | Статус |
+| --- | --- | --- |
+| **Vercel Analytics + Speed Insights** | трафик и Core Web Vitals | код уже в `layout`; в кабинете Vercel включите Analytics и Speed Insights |
+| **Microsoft Clarity** | тепловые карты и записи сессий на публичном меню | код готов; задайте `CLARITY_PROJECT_ID` в Vercel (не крутится на `/stash`) |
+| **NIUEXA Auto-Fix** | скрипт правок meta/schema/a11y | код готов; после скана на aeo.niuexa.ai задайте `NIUEXA_AUTOFIX_TOKEN` |
+| **Постоянный SEO** | JSON-LD, Open Graph, `robots.txt`, `sitemap.xml` | уже в репозитории (лучше для ботов, чем только JS-оверлей) |
+
+Не ставили (не подходят без другого хостинга/подписки): Balanseo / Cloudflare Workers (сайт не за Cloudflare), Search Atlas Autopilot (отдельный SaaS, не скрипт), Hotjar (дублирует Clarity).
+
+В Vercel → Environment Variables добавьте при необходимости:
+
+- `CLARITY_PROJECT_ID` — Project ID из [clarity.microsoft.com](https://clarity.microsoft.com)
+- `NIUEXA_AUTOFIX_TOKEN` — токен скрипта после скана страницы
+
 ## Запуск
 
 ```bash

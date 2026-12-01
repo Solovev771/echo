@@ -4,6 +4,7 @@ export const metadata: Metadata = {
   title: "Аура · Склад",
   description: "Склад табака HookahPlace Aura — две точки, бренды и остатки.",
   manifest: "/stash/manifest.webmanifest",
+  robots: { index: false, follow: false, nocache: true },
   icons: {
     icon: [{ url: "/stash/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
     apple: [{ url: "/stash/icons/apple-180.png", sizes: "180x180", type: "image/png" }],
