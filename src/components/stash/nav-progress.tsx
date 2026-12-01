@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { NAV_STUCK_MS } from "@/stash/net";
 
 /** Thin top bar while a warehouse page is loading — pages arrive whole, with no placeholder. */
 export function NavProgress() {
@@ -37,7 +38,7 @@ export function NavProgress() {
 
   if (!leaving || leaving.from !== pathname) return null;
   const elapsed = now ? now - leaving.at : 0;
-  const stuck = elapsed >= 15_000;
+  const stuck = elapsed >= NAV_STUCK_MS;
   return (
     <>
       <div
@@ -51,7 +52,7 @@ export function NavProgress() {
           role="status"
           className="fixed inset-x-0 top-3 z-[91] mx-auto w-[min(92vw,24rem)] rounded-xl border border-white/12 bg-[#171513]/95 px-3 py-2 text-center text-xs text-[var(--aura-muted)] shadow-lg backdrop-blur"
         >
-          Страница долго грузится.{" "}
+          Долго грузится (VPN/сеть).{" "}
           <button
             type="button"
             className="font-medium text-[#f0a65a] underline-offset-2 hover:underline"
@@ -59,6 +60,13 @@ export function NavProgress() {
           >
             Обновить
           </button>
+          {" · "}
+          <a
+            href="https://echo-inky-chi.vercel.app/stash"
+            className="font-medium text-[#f0a65a] underline-offset-2 hover:underline"
+          >
+            запасной вход
+          </a>
         </div>
       ) : null}
     </>

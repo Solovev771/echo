@@ -1,9 +1,7 @@
 import { createClient } from "@libsql/client";
 import { drizzle } from "drizzle-orm/libsql";
+import { TURSO_FETCH_MS } from "./net";
 import * as schema from "./schema";
-
-/** Remote Turso HTTP must not hang forever — desktop proxies leave fetch pending. */
-const TURSO_FETCH_MS = 12_000;
 
 function databaseUrl() {
   const url = (process.env.TURSO_DATABASE_URL || process.env.DATABASE_URL || "").trim();

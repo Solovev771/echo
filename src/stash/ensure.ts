@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { db, raw } from "./db";
 import { id } from "./ids";
 import { KM_HOME_VENUE_SLUG, KM_STAFF_SEEDS } from "./km-staff";
+import { ENSURE_TIMEOUT_MS } from "./net";
 import { OWNER_EMAIL, OWNER_PASSWORD_HASH } from "./owner";
 import { brands, memberships, users, venues } from "./schema";
 import { removeExtraKorolevVenue, seedKorolevShelf } from "./korolev-seed";
@@ -502,7 +503,7 @@ async function isolateStaffToOneVenue() {
   }
 }
 
-const ENSURE_MS = 20_000;
+const ENSURE_MS = ENSURE_TIMEOUT_MS;
 
 function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {

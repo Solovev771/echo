@@ -3,13 +3,12 @@
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import Script from "next/script";
+import { Analytics } from "@vercel/analytics/next";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 
 /**
- * Public-only embeds from the helper shortlist that fit this Vercel/Next stack:
- * - Microsoft Clarity — UX heatmaps / session hints (not on /stash)
- * - NIUEXA Auto-Fix — browser meta/schema/a11y patch script (needs token from their scan)
- *
- * Vercel Analytics + Speed Insights mount separately in the root layout (no project id).
+ * Public-only embeds — skip on `/stash` so VPN users do not pay for third-party
+ * round trips while working the warehouse.
  */
 export function SiteHelpers({
   clarityId,
@@ -38,11 +37,13 @@ export function SiteHelpers({
 
   return (
     <>
+      <Analytics />
+      <SpeedInsights />
       {niuexaToken ? (
         <Script
           id="niuexa-autofix"
           src={`https://aeo.niuexa.ai/api/v1/autofix/script/${encodeURIComponent(niuexaToken)}.js`}
-          strategy="afterInteractive"
+          strategy="lazyOnload"
         />
       ) : null}
     </>

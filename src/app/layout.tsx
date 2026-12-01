@@ -1,9 +1,6 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
-import { Analytics } from "@vercel/analytics/next";
-import { SpeedInsights } from "@vercel/speed-insights/next";
 import { SiteHelpers } from "@/components/site-helpers";
-import { SiteJsonLd } from "@/components/site-json-ld";
 import { cn } from "@/lib/utils";
 import {
   SITE_BRAND,
@@ -85,11 +82,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         className="font-[family-name:var(--font-body)]"
         style={{ margin: 0, backgroundColor: "#0b0b0b", color: "#f5f5f5" }}
       >
-        <SiteJsonLd />
         {children}
         <SiteHelpers clarityId={clarityId} niuexaToken={niuexaToken} />
-        <Analytics />
-        <SpeedInsights />
       </body>
     </html>
   );

@@ -6,6 +6,7 @@ import {
   SESSION_COOKIE_OPTIONS,
   STASH_COOKIE,
 } from "@/stash/auth";
+import { SLOW_NET_HINT } from "@/stash/net";
 
 export const maxDuration = 30;
 
@@ -24,7 +25,7 @@ function clientError(err: unknown) {
   }
   if (/долго не отвечает|aborted|AbortError|timed?\s*out|timeout/i.test(message)) {
     return {
-      error: "Сервер долго не отвечает. Обновите страницу или запасной вход.",
+      error: SLOW_NET_HINT,
       status: 504,
     };
   }
