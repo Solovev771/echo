@@ -65,11 +65,12 @@ async function pdfTextIfAny(file: File): Promise<string> {
 async function ocrImages(images: string[], onStatus?: (msg: string) => void): Promise<string> {
   onStatus?.("Читаю фото на телефоне…");
   const { createWorker, PSM } = await import("tesseract.js");
+  // Served from /ocr/* (not /stash/*) so the login proxy never swallows the assets.
   const worker = await createWorker("rus+eng", 1, {
-    langPath: "/stash/tessdata",
+    langPath: "/ocr/tessdata",
     gzip: true,
-    workerPath: "/stash/tesseract/worker.min.js",
-    corePath: "/stash/tesseract/tesseract-core-simd-lstm.wasm.js",
+    workerPath: "/ocr/tesseract/worker.min.js",
+    corePath: "/ocr/tesseract/tesseract-core-simd-lstm.wasm.js",
   });
   try {
     await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK });
