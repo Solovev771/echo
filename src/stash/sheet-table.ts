@@ -213,7 +213,7 @@ export function parseSheetTable(text: string, brands: KnownBrand[]): ParsedSheet
       return {
         supplier,
         document: document || extractDocumentId(raw),
-        rows: rows.slice(0, 120),
+        rows: rows.slice(0, 150),
       };
     }
   }

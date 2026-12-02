@@ -1,5 +1,5 @@
 /** Pack sizes a position can be. Stock is still kept in grams; one pack adds this many. */
-export const PACK_GRAMS = [20, 25, 40, 50, 80, 100, 120, 125, 160, 200, 250] as const;
+export const PACK_GRAMS = [20, 25, 30, 40, 50, 80, 100, 120, 125, 160, 200, 250] as const;
 export type PackGrams = (typeof PACK_GRAMS)[number];
 
 export const PACK_GRAMS_ERROR = `Грамовка должна быть ${PACK_GRAMS.join(", ")} г`;

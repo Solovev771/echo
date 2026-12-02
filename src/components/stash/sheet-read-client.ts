@@ -5,7 +5,7 @@ import { parseSheetTable, pickRichestSheet } from "@/stash/sheet-table";
 import { fileToJpegs, filesToJpegs } from "@/components/stash/sheet-files";
 
 /** Bumped when client parse logic changes — visible in UI to confirm deploy. */
-export const SUPPLY_PARSE_VERSION = "parse-v3";
+export const SUPPLY_PARSE_VERSION = "parse-v4";
 
 function isTableFile(file: File) {
   const name = file.name.toLowerCase();

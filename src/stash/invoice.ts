@@ -38,6 +38,10 @@ const BRAND_RULES: BrandRule[] = [
   { keys: ["element", "элемент"], canon: "Element" },
   { keys: ["dogma", "догма"], canon: "Dogma" },
   { keys: ["antagonist", "антагонист"], canon: "Antagonist" },
+  { keys: ["overdose", "овердоз", "овердоус"], canon: "Overdose" },
+  { keys: ["хулиган", "hooligan", "hooligun"], canon: "Хулиган" },
+  { keys: ["trofimoff", "трофимофф", "трофимов"], canon: "Trofimoff's" },
+  { keys: ["banger", "бангер"], canon: "Banger" },
 ];
 
 const LINE_WORDS: { re: RegExp; name: string }[] = [
@@ -50,6 +54,8 @@ const LINE_WORDS: { re: RegExp; name: string }[] = [
   { re: /(^|[^a-zа-яё])(?:кор|kop|kor)(?=$|[^a-zа-яё])/i, name: "Кор" },
   { re: /(^|[^a-zа-яё])cigar(?=$|[^a-zа-яё])/i, name: "Cigar" },
   { re: /(^|[^a-zа-яё])medium(?=$|[^a-zа-яё])/i, name: "Medium" },
+  { re: /(^|[^a-zа-яё])seco(?=$|[^a-zа-яё])/i, name: "Seco" },
+  { re: /(^|[^a-zа-яё])caviar(?=$|[^a-zа-яё])/i, name: "Caviar" },
   { re: /(^|[^a-zа-яё])kl(?=$|[^a-zа-яё])/i, name: "KL" },
 ];
 
@@ -115,7 +121,9 @@ function matchWarehouseBrand(canon: string, brands: KnownBrand[]): KnownBrand | 
 export function splitTitle(title: string): { brandName: string; lineName: string; flavorName: string } {
   const brand = findBrand(title);
   const brandName = brand?.canon ?? "";
-  const rest = (brand ? cutBrand(title, brand.key) : title).replace(/^[\s"«»\-–—:]+/, "");
+  const rest = (brand ? cutBrand(title, brand.key) : title)
+    .replace(/^[\s"«»\-–—:]+/, "")
+    .replace(/^s\b["'»]*\s*/i, ""); // Trofimoff"s → leftover s"
 
   let lineName = "";
   for (const word of LINE_WORDS) {
@@ -136,7 +144,13 @@ export function splitTitle(title: string): { brandName: string; lineName: string
     nameSource = rest.replace(lineName, " ");
   }
 
-  return { brandName, lineName, flavorName: tidyName(nameSource).slice(0, 80) };
+  let flavorName = tidyName(nameSource).slice(0, 80);
+  // "Satyr - Black" — Black is the aroma, not an empty line leftover.
+  if (!flavorName && lineName) {
+    flavorName = lineName;
+    lineName = "";
+  }
+  return { brandName, lineName, flavorName };
 }
 
 type MoneyScan = { amounts: number[]; qtyHint: number | null };
@@ -195,7 +209,7 @@ export function packSize(text: string): PackGrams | 0 {
   }
   // Bare pack size before qty/price: "SEBERO Apple 100 1 1550" (TDK / 1C style).
   const bare = text.match(
-    /(?:^|[\s.,;])(20|25|40|50|80|100|120|125|160|200|250)(?=\s+(?:\d{1,3}\s*(?:шт)?)?(?:\s+|-)?(?:\d{1,3}(?:[ \u00a0]\d{3})+|\d+)(?:[.,]\d{2})?(?:\s|$))/i,
+    /(?:^|[\s.,;])(20|25|30|40|50|80|100|120|125|160|200|250)(?=\s+(?:\d{1,3}\s*(?:шт)?)?(?:\s+|-)?(?:\d{1,3}(?:[ \u00a0]\d{3})+|\d+)(?:[.,]\d{2})?(?:\s|$))/i,
   );
   if (bare) {
     const grams = Number(bare[1]);
@@ -209,10 +223,11 @@ export function packSizeOrDefault(text: string): PackGrams | 0 {
   return packSize(text) || (findBrand(text) && hasMoney(text) ? DEFAULT_PACK_GRAMS : 0);
 }
 
-/** Whole-ruble prices from Excel/OCR that dropped ",00". Skip grams and шт counts. */
+/** Whole-ruble prices from Excel/OCR that dropped ",00". Skip grams, шт, and article codes. */
 function scanIntegerMoney(text: string): number[] {
   const cleaned = text
-    .replace(/\d{2,3}\s*г(?:р|рамм\w*)?/gi, " ")
+    .replace(/\b[A-ZА-Я]{1,5}\d{2,6}\b/gi, " ") // DS757 / DT717 article codes
+    .replace(/\d{2,3}\s*г(?:р|рамм\w*)?\.?/gi, " ")
     .replace(/\d{1,3}\s*шт/gi, " ")
     .replace(/(?:^|\n)\s*\d{1,3}[.)]?\s+/g, " ");
   const amounts: number[] = [];
@@ -223,8 +238,12 @@ function scanIntegerMoney(text: string): number[] {
   return amounts;
 }
 
+function hasDecimalMoney(text: string) {
+  return /(\d{1,3}(?:[ \u00a0]\d{3})+|\d+)[.,]\d{2}(?!\d)/.test(text);
+}
+
 function hasMoney(text: string) {
-  if (/(\d{1,3}(?:[ \u00a0]\d{3})+|\d+)[.,]\d{2}(?!\d)/.test(text)) return true;
+  if (hasDecimalMoney(text)) return true;
   return scanIntegerMoney(text).length > 0;
 }
 
@@ -244,11 +263,29 @@ function pieceCount(text: string, amounts: number[], qtyHint: number | null): nu
   return 1;
 }
 
-/** Price of one pack, in kopecks. Prefer what the buyer pays when VAT is a separate column. */
-function unitKopecks(amounts: number[], packs: number): number {
+/** Price of one pack, in kopecks. 1C lines often are: цена · НДС · сумма. */
+function unitKopecks(amounts: number[], packs: number, text = ""): number {
   if (amounts.length === 0) return 0;
   const first = amounts[0];
   const last = amounts[amounts.length - 1];
+  const hasVat = /\d+\s*%|\bндс\b/i.test(text);
+  if (packs > 0 && closeTo(first * packs, last)) {
+    return Math.round(first * 100);
+  }
+  if (hasVat && amounts.length >= 2 && packs > 0) {
+    // Drop VAT amount(s): keep unit price as the one that × packs ≈ line sum.
+    for (const candidate of amounts.slice(0, -1)) {
+      if (closeTo(candidate * packs, last)) return Math.round(candidate * 100);
+    }
+  }
+  // Some PDF extracts only the line sum (5 × 1490 → 7450) without the unit price.
+  // Only when qty is high — low qty with one amount is usually the unit price (2 × 4258).
+  if (amounts.length === 1 && packs >= 5) {
+    const unit = amounts[0] / packs;
+    if (Math.abs(unit * packs - amounts[0]) < 0.02 && unit >= 150 && unit <= 8000) {
+      return Math.round(unit * 100);
+    }
+  }
   const paid = packs > 0 ? last / packs : last;
   const usePaid = paid > first * 1.05 && paid < first * 1.4;
   const rubles = usePaid ? paid : first;
@@ -259,14 +296,15 @@ function stripMoneyNoise(text: string): string {
   return text
     .replace(/(\d{1,3}(?:[ \u00a0]\d{3})+|\d+)[.,]\d{2}/g, " ")
     .replace(/\d{1,3}\s*шт/gi, " ")
-    .replace(/\d{2,3}\s*г(?:р|рамм\w*)?/gi, " ")
-    .replace(/(?<![.,\d])(20|25|40|50|80|100|120|125|160|200|250)(?![.,\d])/g, " ")
+    .replace(/\d{2,3}\s*г(?:р|рамм\w*)?\.?/gi, " ")
+    .replace(/\b\d{1,2}\s*%/g, " ")
+    .replace(/(?<![.,\d])(20|25|30|40|50|80|100|120|125|160|200|250)(?![.,\d])/g, " ")
     .replace(/(?<![.,\d])(\d{3,6})(?![.,\d])/g, (raw) => {
       const n = Number(raw);
       return n >= 150 && n <= 200_000 ? " " : raw;
     })
     .replace(/(?:^|\s)\d{1,3}(?=\s|$)/g, " ")
-    .replace(/\bтабак(?:\s+кальянн\w*)?\b/gi, " ")
+    .replace(/\b(?:табак|кальянн\w*|смесь)(?:\s+для\s+кальяна)?\b/gi, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -277,10 +315,12 @@ function parseBlock(block: string, brands: KnownBrand[]): ParsedRow | null {
   const amounts = money.amounts;
   if (!grams || amounts.length === 0) return null;
   const packs = pieceCount(block, amounts, money.qtyHint);
-  const priceKopecks = unitKopecks(amounts, packs);
+  const priceKopecks = unitKopecks(amounts, packs, block);
   if (priceKopecks <= 0) return null;
   const split = splitTitle(stripMoneyNoise(block));
   if (!split.brandName || !split.flavorName) return null;
+  // Reject garbage prices pulled from document numbers / bank crumbs.
+  if (priceKopecks < 50_00 || priceKopecks > 50_000_00) return null;
   const known = matchWarehouseBrand(split.brandName, brands);
   return {
     brandName: known?.name ?? split.brandName,
@@ -293,47 +333,129 @@ function parseBlock(block: string, brands: KnownBrand[]): ParsedRow | null {
   };
 }
 
-function isProductLine(line: string) {
-  return Boolean(findBrand(line) && hasMoney(line));
+function isTableHeader(line: string) {
+  const folded = fold(line);
+  return (
+    (folded.includes("товар") || folded.includes("наименован") || folded.includes("номенклатур")) &&
+    (folded.includes("цена") || folded.includes("кол") || folded.includes("сумма"))
+  );
+}
+
+function isTableEnd(line: string) {
+  return /^(итого|всего\s+наименован|всего\s+к\s+оплат|в\s*т\.?\s*ч\.?\s*ндс|общий\s+вес|руководитель|бухгалтер|менеджер|генеральн)\b/i.test(
+    line.trim(),
+  );
+}
+
+function isProductStart(line: string) {
+  if (isTableHeader(line) || isTableEnd(line)) return false;
+  if (/^(?:табак|кальянн|смесь)\b/i.test(line)) return Boolean(findBrand(line));
+  if (/^\d{1,3}[.)]?\s+(?:табак|кальянн|смесь)\b/i.test(line)) return Boolean(findBrand(line));
+  if (/^\d{1,3}[.)]?\s+/.test(line) && findBrand(line) && packSize(line)) return true;
+  return false;
+}
+
+function lineComplete(block: string) {
+  if (!findBrand(block)) return false;
+  if (!packSize(block) && !/шт/i.test(block)) return false;
+  // Require шт + money so article codes (DS757) don't flush a row before цена.
+  if (!/шт/i.test(block)) return false;
+  return hasDecimalMoney(block) || scanIntegerMoney(block).length > 0;
+}
+
+/** Repair PDF line-breaks inside parentheses and after hyphens. */
+function normalizeInvoiceText(text: string): string {
+  return text
+    .replace(/\r/g, "")
+    .replace(/-\n(?=\S)/g, "")
+    .replace(/\(\s*\n\s*/g, "(")
+    .replace(/\n\s*\)/g, ")")
+    .replace(/\n(?=[a-zа-яё])/gi, " ");
 }
 
 function blocksFromText(text: string): string[] {
-  const lines = text
+  const lines = normalizeInvoiceText(text)
     .split(/\n+/)
     .map((line) => line.replace(/\s+/g, " ").trim())
     .filter(Boolean);
   const blocks: string[] = [];
   let buf = "";
+  let inTable = false;
+
+  const flush = () => {
+    if (buf && lineComplete(buf)) blocks.push(buf);
+    buf = "";
+  };
+
   for (const line of lines) {
-    // Typical invoice: one product per line — don't glue bank/header into it.
-    if (isProductLine(line)) {
-      blocks.push(line);
-      buf = "";
+    if (isTableHeader(line)) {
+      flush();
+      inTable = true;
       continue;
     }
+    if (isTableEnd(line)) {
+      flush();
+      inTable = false;
+      continue;
+    }
+
+    // Single-line product already complete.
+    if (lineComplete(line) && isProductStart(line)) {
+      flush();
+      blocks.push(line);
+      continue;
+    }
+
+    if (isProductStart(line)) {
+      flush();
+      buf = line;
+      continue;
+    }
+
+    if (!buf) {
+      // Ignore bank/header crumbs until a product starts.
+      if (!inTable) continue;
+      if (findBrand(line)) buf = line;
+      continue;
+    }
+
     buf = `${buf} ${line}`.trim();
-    if (isProductLine(buf)) {
-      blocks.push(buf);
-      buf = "";
-    } else if (buf.length > 400) {
+    if (lineComplete(buf)) {
+      // Keep gluing while the next money/VAT columns may still arrive on following lines,
+      // but flush when we already have шт + price + (optional) sum.
+      const amounts = scanMoney(buf).amounts;
+      if (/шт/i.test(buf) && amounts.length >= 1) {
+        // If VAT column present, wait for a third money-like amount when `%` seen without sum yet.
+        if (/\d+\s*%/.test(buf) && amounts.length < 2) continue;
+        flush();
+      }
+    } else if (buf.length > 600) {
       buf = "";
     }
   }
+  flush();
   return blocks;
 }
 
 /** Invoice № — never a bank settlement account after р/с. */
 export function extractDocumentId(text: string): string {
   const labeled = text.match(
-    /(?:сч[её]т(?:\s*на\s*оплату)?|накладн\w*|invoice|бланк)\s*(?:№|номер|n[oо])?\s*[.:;]?\s*([A-ZА-Я0-9][A-ZА-Я0-9/-]{1,39})/i,
+    /(?:сч[её]т\s*на\s*оплату|накладн\w*|invoice|бланк)\s*(?:№|номер|n[oо])?\s*[.:;]?\s*([A-ZА-Я0-9][A-ZА-Я0-9/-]{1,39})/i,
   );
-  if (labeled?.[1] && !isBankAccountId(labeled[1])) return labeled[1];
+  if (labeled?.[1] && !isBankAccountId(labeled[1]) && !/^(действителен|оплат)/i.test(labeled[1])) {
+    return labeled[1];
+  }
 
   for (const hit of text.matchAll(/(?:№|номер|n[oо])\s*[.:]?\s*([A-ZА-Я0-9][A-ZА-Я0-9/-]{2,39})/gi)) {
     const value = hit[1];
     if (isBankAccountId(value)) continue;
-    const before = text.slice(Math.max(0, hit.index! - 16), hit.index!).toLowerCase();
+    if (/^(действителен|оплат)/i.test(value)) continue;
+    const before = text.slice(Math.max(0, hit.index! - 24), hit.index!).toLowerCase();
     if (/р\s*\/\s*с|расч|кор\.?\s*сч|к\s*\/\s*с|лицевой|бик/.test(before)) continue;
+    if (!/сч[её]т|наклад|заказ|бланк|оплат/i.test(before) && !/^[A-ZА-Я]{1,3}[-–]?\d/i.test(value)) {
+      // Prefer ids like УТ-32714 / ЦБ-267 / PTDT-024251 / 09759 near invoice words.
+      if (!/^\d{3,}$/.test(value)) continue;
+    }
     return value;
   }
   return "";
@@ -359,7 +481,7 @@ export function parseSupplyText(text: string, brands: KnownBrand[]): ParsedSheet
   return {
     supplier: supplierHit ? `ООО «${supplierHit[1].trim()}»` : "",
     document: extractDocumentId(text),
-    rows: rows.slice(0, 120),
+    rows: rows.slice(0, 150),
   };
 }
 
