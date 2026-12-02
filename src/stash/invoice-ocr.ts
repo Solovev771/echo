@@ -139,14 +139,17 @@ export async function readSupplyImages(
   const fromModel = await modelSheet(images, brands);
   if (fromModel && fromModel.rows.length > 0) return { ...fromModel, reader: "model" };
 
-  // Serverless + cold Tesseract (rus+eng) routinely exceeds remaining budget → 504.
-  if (onVercel && hasModel) {
+  // Cold Tesseract (rus+eng + gzip) on Vercel hobby almost never finishes before
+  // maxDuration — it used to 504 the whole upload. Keep OCR for local/dev only.
+  if (onVercel) {
     return {
       supplier: fromModel?.supplier ?? "",
       document: fromModel?.document ?? "",
       rows: [],
       reader: "none",
-      hint: "Не успел разобрать бланк. Сфотографируйте таблицу ближе (до 3 стр.) или впишите строки вручную.",
+      hint: hasModel
+        ? "Не разобрал бланк. Сделайте фото таблицы ближе (до 3 стр.) или впишите строки вручную."
+        : "Авточтение бланка на сервере сейчас недоступно. Впишите позиции вручную ниже — файл можно не ждать.",
     };
   }
 
