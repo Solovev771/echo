@@ -11,20 +11,14 @@ import {
 } from "@/stash/shift-parse";
 import { ErrorText, Field, PrimaryButton, SecondaryButton, inputClass } from "@/components/stash/kit";
 
-const PLACEHOLDER = `Касса ✔️
-Закрытие смены : 28.11.2026
-
+const PLACEHOLDER = `Закрытие смены : 28.11.2026
 Итого: 210520
-Баллы:6536
+Баллы: 6536
 Админ - Саша
-
 Км- Даниил
 Км- Михаил
-
-Итого кальяны: 41 шт ( 97323,09)
-Классика-  38 шт
-Грейпфрут- 2 шт
-Chef mix- 1 шт`;
+Итого кальяны: 41 шт (97323)
+Классика- 38 шт`;
 
 export function ShiftForm({
   venueSlug,

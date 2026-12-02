@@ -192,27 +192,16 @@ export async function listShiftReports(
   });
   if (rows.length === 0) return [];
   const ids = rows.map((r) => r.id);
-  const [staff, items] = await Promise.all([
-    db().query.shiftStaff.findMany({
-      where: and(inArray(shiftStaff.reportId, ids), eq(shiftStaff.role, "km")),
-      columns: { reportId: true, name: true, salaryRub: true },
-    }),
-    db().query.shiftHookahItems.findMany({
-      where: inArray(shiftHookahItems.reportId, ids),
-      columns: { reportId: true, name: true, qty: true },
-    }),
-  ]);
+  // List cards only need KM salaries — skip hookah_items RTT (positions live on the detail page).
+  const staff = await db().query.shiftStaff.findMany({
+    where: and(inArray(shiftStaff.reportId, ids), eq(shiftStaff.role, "km")),
+    columns: { reportId: true, name: true, salaryRub: true },
+  });
   const kmByReport = new Map<string, Array<{ name: string; salaryRub: number }>>();
   for (const s of staff) {
     const list = kmByReport.get(s.reportId) ?? [];
     list.push({ name: s.name, salaryRub: s.salaryRub });
     kmByReport.set(s.reportId, list);
-  }
-  const itemsByReport = new Map<string, Array<{ name: string; qty: number }>>();
-  for (const item of items) {
-    const list = itemsByReport.get(item.reportId) ?? [];
-    list.push({ name: item.name, qty: item.qty });
-    itemsByReport.set(item.reportId, list);
   }
   return rows.map((r) => ({
     id: r.id,
@@ -225,7 +214,7 @@ export async function listShiftReports(
     userName: r.userName,
     createdAt: r.createdAt,
     km: kmByReport.get(r.id) ?? [],
-    items: itemsByReport.get(r.id) ?? [],
+    items: [],
   }));
 }
 
