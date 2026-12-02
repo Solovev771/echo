@@ -9,10 +9,30 @@ import {
 } from "./invoice";
 
 const LANG_PATH = path.join(process.cwd(), "src/stash/tessdata");
+/** Leave headroom under Vercel hobby `maxDuration = 60`. */
+const MODEL_MS = 45_000;
+const OCR_MS = 18_000;
+const onVercel = Boolean(process.env.VERCEL);
 
 function decodeImage(dataUrl: string): Buffer {
   const base = dataUrl.includes(",") ? dataUrl.slice(dataUrl.indexOf(",") + 1) : dataUrl;
   return Buffer.from(base, "base64");
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(label)), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
 }
 
 async function pageText(images: Buffer[]): Promise<string> {
@@ -38,7 +58,7 @@ async function modelSheet(images: string[], brands: KnownBrand[]): Promise<Parse
   const key = process.env.AURA_AI_API_KEY?.trim();
   if (!key) return null;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 35_000);
+  const timer = setTimeout(() => controller.abort(), MODEL_MS);
   try {
     const response = await fetch("https://api.x.ai/v1/chat/completions", {
       method: "POST",
@@ -100,12 +120,56 @@ async function modelSheet(images: string[], brands: KnownBrand[]): Promise<Parse
   }
 }
 
+export type SupplyReadResult = ParsedSheet & {
+  reader: "model" | "page" | "none";
+  /** Soft failure hint for the API to surface (empty rows). */
+  hint?: string;
+};
+
+/**
+ * Read a delivery sheet. On Vercel, never let Tesseract burn the full 60s
+ * `maxDuration` after the model path — that was returning platform 504 HTML
+ * and the phone UI looked like “file rejected”.
+ */
 export async function readSupplyImages(
   images: string[],
   brands: KnownBrand[],
-): Promise<ParsedSheet & { reader: "model" | "page" }> {
+): Promise<SupplyReadResult> {
+  const hasModel = Boolean(process.env.AURA_AI_API_KEY?.trim());
   const fromModel = await modelSheet(images, brands);
   if (fromModel && fromModel.rows.length > 0) return { ...fromModel, reader: "model" };
-  const text = await pageText(images.map(decodeImage));
-  return { ...parseSupplyText(text, brands), reader: "page" };
+
+  // Serverless + cold Tesseract (rus+eng) routinely exceeds remaining budget → 504.
+  if (onVercel && hasModel) {
+    return {
+      supplier: fromModel?.supplier ?? "",
+      document: fromModel?.document ?? "",
+      rows: [],
+      reader: "none",
+      hint: "Не успел разобрать бланк. Сфотографируйте таблицу ближе (до 3 стр.) или впишите строки вручную.",
+    };
+  }
+
+  try {
+    const text = await withTimeout(
+      pageText(images.map(decodeImage)),
+      OCR_MS,
+      "ocr-timeout",
+    );
+    const parsed = parseSupplyText(text, brands);
+    if (parsed.rows.length > 0) return { ...parsed, reader: "page" };
+    return {
+      ...parsed,
+      reader: "page",
+      hint: "На бланке не нашлось позиций. Снимите таблицу ближе или впишите строки вручную.",
+    };
+  } catch {
+    return {
+      supplier: "",
+      document: "",
+      rows: [],
+      reader: "none",
+      hint: "Чтение бланка заняло слишком долго. Попробуйте JPG одной страницы или впишите вручную.",
+    };
+  }
 }

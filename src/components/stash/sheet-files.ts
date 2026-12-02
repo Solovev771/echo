@@ -1,8 +1,30 @@
 "use client";
 
-const MAX_EDGE = 1800;
-const MAX_DATA = 1_000_000;
+/** Keep payloads small for VPN → Vercel arn1 (OCR body + model vision). */
+const MAX_EDGE = 1600;
+const MAX_DATA = 700_000;
 const MAX_IMAGES = 3;
+const MAX_FILE_BYTES = 12 * 1024 * 1024;
+
+const ALLOWED_EXT = [".pdf", ".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif"];
+
+function assertSupportedFile(file: File) {
+  const name = file.name.toLowerCase();
+  const ext = name.includes(".") ? name.slice(name.lastIndexOf(".")) : "";
+  if (/\.(xlsx|xls|csv|doc|docx|rtf|txt)$/i.test(name)) {
+    throw new Error("Excel/Word сюда не подходит. Нужен PDF или фото таблицы (JPG, PNG, HEIC).");
+  }
+  const typed =
+    file.type === "application/pdf" ||
+    file.type.startsWith("image/") ||
+    ALLOWED_EXT.includes(ext);
+  if (!typed) {
+    throw new Error("Этот формат не читается. Пришлите PDF или фото бланка.");
+  }
+  if (file.size > MAX_FILE_BYTES) {
+    throw new Error("Файл больше 12 МБ. Сожмите PDF или сфотографируйте одну страницу.");
+  }
+}
 
 function drawJpeg(
   source: CanvasImageSource,
@@ -24,13 +46,13 @@ function drawJpeg(
 }
 
 function fitJpeg(source: CanvasImageSource, width: number, height: number): string {
-  for (const edge of [MAX_EDGE, 1400, 1100]) {
-    for (const quality of [0.72, 0.58, 0.45]) {
+  for (const edge of [MAX_EDGE, 1400, 1100, 900]) {
+    for (const quality of [0.68, 0.55, 0.42, 0.34]) {
       const url = drawJpeg(source, width, height, edge, quality);
       if (url.length <= MAX_DATA) return url;
     }
   }
-  return drawJpeg(source, width, height, 900, 0.42);
+  return drawJpeg(source, width, height, 800, 0.3);
 }
 
 function blobToImage(blob: Blob): Promise<HTMLImageElement> {
@@ -111,6 +133,7 @@ async function pdfToJpegs(file: File): Promise<string[]> {
 }
 
 export async function fileToJpegs(file: File): Promise<string[]> {
+  assertSupportedFile(file);
   const name = file.name.toLowerCase();
   if (file.type === "application/pdf" || name.endsWith(".pdf")) return pdfToJpegs(file);
   return [await imageToJpeg(file)];
@@ -118,15 +141,22 @@ export async function fileToJpegs(file: File): Promise<string[]> {
 
 /** Up to three pages: one PDF, or several photos of the same delivery. */
 export async function filesToJpegs(files: File[]): Promise<string[]> {
+  if (files.length === 0) throw new Error("Файл не выбран");
   const out: string[] = [];
   for (const file of files) {
     if (out.length >= MAX_IMAGES) break;
-    const pages = await fileToJpegs(file);
-    for (const page of pages) {
-      out.push(page);
-      if (out.length >= MAX_IMAGES) return out;
+    try {
+      const pages = await fileToJpegs(file);
+      for (const page of pages) {
+        out.push(page);
+        if (out.length >= MAX_IMAGES) return out;
+      }
+    } catch (err) {
+      if (files.length === 1) throw err;
+      // Multi-select: skip a bad page, keep others.
+      console.warn("[sheet-files]", file.name, err);
     }
   }
-  if (out.length === 0) throw new Error("Файл пустой");
+  if (out.length === 0) throw new Error("Файл пустой или не открылся. Нужен PDF/JPG/PNG/HEIC.");
   return out;
 }

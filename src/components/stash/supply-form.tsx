@@ -355,11 +355,16 @@ export function SupplyForm({
     try {
       const images = await filesToJpegs(list);
       setReading("sheet");
-      const res = await stashFetch("/api/stash/supplies/read", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ images }),
-      }, 90_000);
+      // Server budget is 60s; fail with a clear tip before the platform HTML 504.
+      const res = await stashFetch(
+        "/api/stash/supplies/read",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ images }),
+        },
+        70_000,
+      );
       const data = (await res.json().catch(() => ({}))) as {
         error?: string;
         supplier?: string;
@@ -367,7 +372,14 @@ export function SupplyForm({
         rows?: ParsedRow[];
       };
       if (!res.ok || !data.rows?.length) {
-        setError(data.error || "Бланк не разобрался");
+        if (res.status === 504 || res.status === 502 || res.status === 503) {
+          setError(
+            data.error ||
+              "Сервер не успел прочитать бланк (VPN/сеть). Попробуйте одно фото таблицы или впишите вручную.",
+          );
+          return;
+        }
+        setError(data.error || "Бланк не разобрался. Можно вписать позиции вручную ниже.");
         return;
       }
       setSheet({ supplier: data.supplier ?? "", document: data.document ?? "", rows: data.rows });
@@ -484,8 +496,9 @@ export function SupplyForm({
           <div>
             <h2 className="text-[11px] tracking-[0.2em] text-[var(--aura-muted)] uppercase">Бланк</h2>
             <p className="mt-1 text-sm text-[var(--aura-muted)]">
-              Сфотографируйте таблицу или выберите PDF, JPG, PNG, HEIC. Можно несколько страниц, до
-              трёх. Сначала проверка бланка, потом отправка администратору.
+              Сфотографируйте таблицу или выберите PDF / JPG / PNG / HEIC (до 3 стр.). Excel не
+              читается — только скан или фото. Сначала проверка бланка, потом отправка
+              администратору.
             </p>
           </div>
           <input

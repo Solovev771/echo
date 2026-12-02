@@ -13,14 +13,45 @@ const schema = z.object({
 export async function POST(request: Request) {
   const auth = await apiUser();
   if (!auth.ok) return auth.response;
-  const body = await readBody(request, schema, "Не получилось прочитать файл. Пришлите JPG или PDF до трёх страниц.");
+
+  let body: Awaited<ReturnType<typeof readBody<typeof schema>>>;
+  try {
+    body = await readBody(
+      request,
+      schema,
+      "Не получилось прочитать файл. Пришлите JPG, PNG, HEIC или PDF до трёх страниц.",
+    );
+  } catch {
+    return jsonError(
+      "Файл слишком тяжёлый для сети. Сожмите PDF или пришлите 1–2 фото таблицы.",
+      413,
+    );
+  }
   if (!body.ok) return body.response;
 
-  const brands = await db().query.brands.findMany();
-  const known = brands.map((brand) => ({ id: brand.id, name: brand.name }));
-  const sheet = await readSupplyImages(body.data.images, known);
-  if (sheet.rows.length === 0) {
-    return jsonError("На бланке не нашлось позиций. Снимите таблицу ближе или впишите строки вручную.", 422);
+  try {
+    const brands = await db().query.brands.findMany();
+    const known = brands.map((brand) => ({ id: brand.id, name: brand.name }));
+    const sheet = await readSupplyImages(body.data.images, known);
+    if (sheet.rows.length === 0) {
+      return jsonError(
+        sheet.hint ||
+          "На бланке не нашлось позиций. Снимите таблицу ближе или впишите строки вручную.",
+        422,
+      );
+    }
+    return NextResponse.json({
+      ok: true,
+      supplier: sheet.supplier,
+      document: sheet.document,
+      rows: sheet.rows,
+      reader: sheet.reader,
+    });
+  } catch (err) {
+    console.error("[stash/supplies/read]", err instanceof Error ? err.message : err);
+    return jsonError(
+      "Сервер не успел прочитать бланк. Попробуйте ещё раз или впишите строки вручную.",
+      503,
+    );
   }
-  return NextResponse.json({ ok: true, ...sheet });
 }
