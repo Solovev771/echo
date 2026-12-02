@@ -4,7 +4,13 @@ import {
   formatKopecksAsRub,
   formatRub,
 } from "@/stash/shift-parse";
-import { getShiftStats } from "@/stash/shifts";
+import {
+  formatMonthLabel,
+  getShiftStats,
+  listShiftMonthTabs,
+  resolveShiftMonth,
+} from "@/stash/shifts";
+import { ShiftMonthTabs } from "@/components/stash/shift-month-tabs";
 
 export const dynamic = "force-dynamic";
 
@@ -18,12 +24,17 @@ function pct(share: number) {
 
 export default async function ShiftStatsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ venue: string }>;
+  searchParams: Promise<{ month?: string }>;
 }) {
-  const { venue: slug } = await params;
+  const [{ venue: slug }, { month: monthParam }] = await Promise.all([params, searchParams]);
   const { venue } = await requireVenueAccess(slug);
-  const stats = await getShiftStats(venue.id);
+  const monthTabs = await listShiftMonthTabs(venue.id);
+  const month = resolveShiftMonth(monthParam, monthTabs);
+  const stats = await getShiftStats(venue.id, { month });
+  const monthLabel = formatMonthLabel(month);
   const maxWeekCash = Math.max(...stats.weekdays.map((w) => w.avgCashRub), 1);
   const maxItemQty = Math.max(...stats.items.map((i) => i.qty), 1);
 
@@ -35,11 +46,11 @@ export default async function ShiftStatsPage({
           <div>
             <h1 className="text-2xl font-semibold md:text-3xl">Статистика смен</h1>
             <p className="mt-1 text-sm text-[var(--aura-muted)]">
-              По всем сохранённым отчётам этой точки.
+              По отчётам за {monthLabel.toLowerCase()}.
             </p>
           </div>
           <a
-            href={`/stash/${slug}/shifts`}
+            href={`/stash/${slug}/shifts?month=${encodeURIComponent(month)}`}
             className="stash-hit inline-flex h-10 items-center gap-1.5 rounded-xl border border-white/12 bg-white/5 px-3 text-sm"
           >
             <ClipboardPen className="size-3.5" aria-hidden />
@@ -48,15 +59,21 @@ export default async function ShiftStatsPage({
         </div>
       </header>
 
+      <ShiftMonthTabs
+        tabs={monthTabs}
+        active={month}
+        basePath={`/stash/${slug}/shifts/stats`}
+      />
+
       {stats.shiftCount === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-2xl border border-white/10 bg-[#121110]/85 px-6 py-10 text-center">
           <BarChart3 className="size-9 text-[var(--aura-muted)]" aria-hidden />
-          <p className="font-semibold">Пока нечего считать</p>
+          <p className="font-semibold">В {monthLabel.toLowerCase()} нечего считать</p>
           <p className="max-w-xs text-sm text-[var(--aura-muted)]">
-            Сохраните хотя бы одну смену — здесь появятся ЗП, позиции и средние.
+            Сохраните хотя бы одну смену в этом месяце — здесь появятся ЗП, позиции и средние.
           </p>
           <a
-            href={`/stash/${slug}/shifts`}
+            href={`/stash/${slug}/shifts?month=${encodeURIComponent(month)}`}
             className="mt-2 text-sm text-[#f0a65a] hover:underline"
           >
             Добавить отчёт

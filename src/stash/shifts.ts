@@ -1,9 +1,11 @@
-import { desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lt, type SQL } from "drizzle-orm";
 import { db } from "./db";
 import { id } from "./ids";
 import { menuAmountRub, menuPriceRub, resolveHookahMenu } from "./hookah-menu";
 import { normalizeKmName, parseShiftText, type ParsedShift } from "./shift-parse";
 import { shiftHookahItems, shiftReports, shiftStaff } from "./schema";
+
+const MONTH_KEY_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 export type ShiftListRow = {
   id: string;
@@ -19,9 +21,106 @@ export type ShiftListRow = {
   items: Array<{ name: string; qty: number }>;
 };
 
-export async function listShiftReports(venueId: string, limit = 60): Promise<ShiftListRow[]> {
+export type ShiftMonthTab = {
+  key: string;
+  label: string;
+  count: number;
+};
+
+/** Civil month key YYYY-MM from a shift date. */
+export function monthKeyFromShiftDate(shiftDate: string): string | null {
+  const key = shiftDate.slice(0, 7);
+  return MONTH_KEY_RE.test(key) ? key : null;
+}
+
+export function parseMonthKey(raw: string | undefined | null): string | null {
+  if (!raw) return null;
+  return MONTH_KEY_RE.test(raw) ? raw : null;
+}
+
+/** Current calendar month in Europe/Moscow. */
+export function moscowMonthKey(now = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Moscow",
+    year: "numeric",
+    month: "2-digit",
+  }).format(now);
+}
+
+export function formatMonthLabel(monthKey: string): string {
+  const [y, m] = monthKey.split("-").map(Number);
+  if (!y || !m) return monthKey;
+  const label = new Date(Date.UTC(y, m - 1, 1, 12)).toLocaleDateString("ru-RU", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
+function monthBounds(monthKey: string): { start: string; end: string } | null {
+  if (!MONTH_KEY_RE.test(monthKey)) return null;
+  const [y, m] = monthKey.split("-").map(Number);
+  const nextY = m === 12 ? y + 1 : y;
+  const nextM = m === 12 ? 1 : m + 1;
+  return {
+    start: `${monthKey}-01`,
+    end: `${nextY}-${String(nextM).padStart(2, "0")}-01`,
+  };
+}
+
+function venueMonthWhere(venueId: string, monthKey?: string | null): SQL {
+  const bounds = monthKey ? monthBounds(monthKey) : null;
+  if (!bounds) return eq(shiftReports.venueId, venueId);
+  return and(
+    eq(shiftReports.venueId, venueId),
+    gte(shiftReports.shiftDate, bounds.start),
+    lt(shiftReports.shiftDate, bounds.end),
+  )!;
+}
+
+/** Months that have reports, plus the current Moscow month (even if empty). Newest first. */
+export async function listShiftMonthTabs(venueId: string): Promise<ShiftMonthTab[]> {
   const rows = await db().query.shiftReports.findMany({
     where: eq(shiftReports.venueId, venueId),
+    columns: { shiftDate: true },
+    orderBy: [desc(shiftReports.shiftDate)],
+  });
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    const key = monthKeyFromShiftDate(row.shiftDate);
+    if (!key) continue;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  const current = moscowMonthKey();
+  if (!counts.has(current)) counts.set(current, 0);
+  return [...counts.entries()]
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .map(([key, count]) => ({
+      key,
+      label: formatMonthLabel(key),
+      count,
+    }));
+}
+
+/** Pick requested month if it exists in tabs; otherwise newest tab (current or with data). */
+export function resolveShiftMonth(
+  requested: string | undefined | null,
+  tabs: ShiftMonthTab[],
+): string {
+  const parsed = parseMonthKey(requested);
+  if (parsed && tabs.some((t) => t.key === parsed)) return parsed;
+  return tabs[0]?.key ?? moscowMonthKey();
+}
+
+export async function listShiftReports(
+  venueId: string,
+  options: { month?: string | null; limit?: number } = {},
+): Promise<ShiftListRow[]> {
+  const month = parseMonthKey(options.month);
+  const limit = options.limit ?? (month ? 120 : 60);
+  const rows = await db().query.shiftReports.findMany({
+    where: venueMonthWhere(venueId, month),
     orderBy: [desc(shiftReports.shiftDate), desc(shiftReports.createdAt)],
     limit,
   });
@@ -251,9 +350,13 @@ export type KmPersonalStats = {
   }>;
 };
 
-export async function getShiftStats(venueId: string): Promise<ShiftStats> {
+export async function getShiftStats(
+  venueId: string,
+  options: { month?: string | null } = {},
+): Promise<ShiftStats> {
+  const month = parseMonthKey(options.month);
   const rows = await db().query.shiftReports.findMany({
-    where: eq(shiftReports.venueId, venueId),
+    where: venueMonthWhere(venueId, month),
     orderBy: [desc(shiftReports.shiftDate)],
   });
   if (rows.length === 0) {

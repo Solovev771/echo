@@ -6,20 +6,31 @@ import {
   formatRub,
   formatShiftDate,
 } from "@/stash/shift-parse";
-import { listShiftReports } from "@/stash/shifts";
+import {
+  formatMonthLabel,
+  listShiftMonthTabs,
+  listShiftReports,
+  resolveShiftMonth,
+} from "@/stash/shifts";
 import { ShiftDeleteButton } from "@/components/stash/shift-delete-button";
 import { ShiftForm } from "@/components/stash/shift-form";
+import { ShiftMonthTabs } from "@/components/stash/shift-month-tabs";
 
 export const dynamic = "force-dynamic";
 
 export default async function ShiftsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ venue: string }>;
+  searchParams: Promise<{ month?: string }>;
 }) {
-  const { venue: slug } = await params;
+  const [{ venue: slug }, { month: monthParam }] = await Promise.all([params, searchParams]);
   const { venue } = await requireVenueAccess(slug);
-  const rows = await listShiftReports(venue.id);
+  const monthTabs = await listShiftMonthTabs(venue.id);
+  const month = resolveShiftMonth(monthParam, monthTabs);
+  const rows = await listShiftReports(venue.id, { month });
+  const monthLabel = formatMonthLabel(month);
 
   return (
     <div className="max-w-3xl space-y-6">
@@ -33,7 +44,7 @@ export default async function ShiftsPage({
             </p>
           </div>
           <a
-            href={`/stash/${slug}/shifts/stats`}
+            href={`/stash/${slug}/shifts/stats?month=${encodeURIComponent(month)}`}
             className="stash-hit inline-flex h-10 items-center gap-1.5 rounded-xl border border-[var(--aura-amber)]/40 bg-[var(--aura-amber)]/10 px-3 text-sm text-[#f0a65a]"
           >
             <BarChart3 className="size-3.5" aria-hidden />
@@ -41,6 +52,8 @@ export default async function ShiftsPage({
           </a>
         </div>
       </header>
+
+      <ShiftMonthTabs tabs={monthTabs} active={month} basePath={`/stash/${slug}/shifts`} />
 
       <section className="rounded-2xl border border-white/10 bg-[#121110]/85 p-4 md:p-5">
         <h2 className="mb-3 flex items-center gap-2 text-base font-semibold">
@@ -51,13 +64,13 @@ export default async function ShiftsPage({
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-base font-semibold">Сохранённые</h2>
+        <h2 className="text-base font-semibold">Сохранённые · {monthLabel}</h2>
         {rows.length === 0 ? (
           <div className="flex flex-col items-center gap-2 rounded-2xl border border-white/10 bg-[#121110]/85 px-6 py-10 text-center">
             <ClipboardPen className="size-9 text-[var(--aura-muted)]" aria-hidden />
-            <p className="font-semibold">Пока пусто</p>
+            <p className="font-semibold">В {monthLabel.toLowerCase()} пока пусто</p>
             <p className="max-w-xs text-sm text-[var(--aura-muted)]">
-              После закрытия смены вставьте текст сверху — отчёт появится здесь.
+              После закрытия смены вставьте текст сверху — отчёт появится в этом месяце.
             </p>
           </div>
         ) : (
