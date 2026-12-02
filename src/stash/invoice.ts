@@ -30,6 +30,7 @@ const BRAND_RULES: BrandRule[] = [
   { keys: ["satyr", "сатир"], canon: "Satyr" },
   { keys: ["wave", "вейв", "вэйв"], canon: "Wave" },
   { keys: ["jent", "джент", "жент"], canon: "Jent" },
+  { keys: ["deus", "деус"], canon: "Deus" },
   { keys: ["kraken", "кракен"], canon: "Kraken" },
   { keys: ["musthave", "мастхэв", "маст хэв"], canon: "MustHave" },
   { keys: ["starline", "старлайн"], canon: "Starline" },
@@ -177,10 +178,13 @@ function scanMoney(text: string): MoneyScan {
     const rubles = Number(whole.replace(/[ \u00a0]/g, "")) + fraction;
     if (rubles > 0 && rubles <= 1_000_000) amounts.push(rubles);
   }
+  if (amounts.length === 0) {
+    for (const n of scanIntegerMoney(text)) amounts.push(n);
+  }
   return { amounts, qtyHint };
 }
 
-function packSize(text: string): PackGrams | 0 {
+export function packSize(text: string): PackGrams | 0 {
   const hits = [...text.matchAll(/(\d{2,3})\s*г(?:р|рамм\w*)?/gi)];
   for (const hit of hits) {
     const grams = Number(hit[1]);
@@ -189,8 +193,23 @@ function packSize(text: string): PackGrams | 0 {
   return 0;
 }
 
+/** Whole-ruble prices from Excel/OCR that dropped ",00". Skip grams and шт counts. */
+function scanIntegerMoney(text: string): number[] {
+  const cleaned = text
+    .replace(/\d{2,3}\s*г(?:р|рамм\w*)?/gi, " ")
+    .replace(/\d{1,3}\s*шт/gi, " ")
+    .replace(/(?:^|\n)\s*\d{1,3}[.)]?\s+/g, " ");
+  const amounts: number[] = [];
+  for (const hit of cleaned.matchAll(/(?<![.,\d])(\d{3,6})(?![.,\d])/g)) {
+    const n = Number(hit[1]);
+    if (n >= 150 && n <= 200_000) amounts.push(n);
+  }
+  return amounts;
+}
+
 function hasMoney(text: string) {
-  return /(\d{1,3}(?:[ \u00a0]\d{3})+|\d+)[.,]\d{2}(?!\d)/.test(text);
+  if (/(\d{1,3}(?:[ \u00a0]\d{3})+|\d+)[.,]\d{2}(?!\d)/.test(text)) return true;
+  return scanIntegerMoney(text).length > 0;
 }
 
 function pieceCount(text: string, amounts: number[], qtyHint: number | null): number {
@@ -220,6 +239,19 @@ function unitKopecks(amounts: number[], packs: number): number {
   return Math.round(rubles * 100);
 }
 
+function stripMoneyNoise(text: string): string {
+  return text
+    .replace(/(\d{1,3}(?:[ \u00a0]\d{3})+|\d+)[.,]\d{2}/g, " ")
+    .replace(/\d{1,3}\s*шт/gi, " ")
+    .replace(/(?<![.,\d])(\d{3,6})(?![.,\d])/g, (raw) => {
+      const n = Number(raw);
+      return n >= 150 && n <= 200_000 ? " " : raw;
+    })
+    .replace(/\bтабак(?:\s+кальянн\w*)?\b/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function parseBlock(block: string, brands: KnownBrand[]): ParsedRow | null {
   const grams = packSize(block);
   const money = scanMoney(block);
@@ -228,8 +260,7 @@ function parseBlock(block: string, brands: KnownBrand[]): ParsedRow | null {
   const packs = pieceCount(block, amounts, money.qtyHint);
   const priceKopecks = unitKopecks(amounts, packs);
   if (priceKopecks <= 0) return null;
-  const title = block.replace(/(\d{1,3}(?:[ \u00a0]\d{3})*|\d+)[.,]\d{2}/g, " ");
-  const split = splitTitle(title);
+  const split = splitTitle(stripMoneyNoise(block));
   if (!split.brandName || !split.flavorName) return null;
   const known = matchWarehouseBrand(split.brandName, brands);
   return {
@@ -243,6 +274,10 @@ function parseBlock(block: string, brands: KnownBrand[]): ParsedRow | null {
   };
 }
 
+function isProductLine(line: string) {
+  return Boolean(packSize(line) && hasMoney(line) && findBrand(line));
+}
+
 function blocksFromText(text: string): string[] {
   const lines = text
     .split(/\n+/)
@@ -251,8 +286,14 @@ function blocksFromText(text: string): string[] {
   const blocks: string[] = [];
   let buf = "";
   for (const line of lines) {
+    // Typical invoice: one product per line — don't glue bank/header into it.
+    if (isProductLine(line)) {
+      blocks.push(line);
+      buf = "";
+      continue;
+    }
     buf = `${buf} ${line}`.trim();
-    if (packSize(buf) && hasMoney(buf)) {
+    if (isProductLine(buf)) {
       blocks.push(buf);
       buf = "";
     } else if (buf.length > 400) {
@@ -262,24 +303,44 @@ function blocksFromText(text: string): string[] {
   return blocks;
 }
 
+/** Invoice № — never a bank settlement account after р/с. */
+export function extractDocumentId(text: string): string {
+  const labeled = text.match(
+    /(?:сч[её]т\s*на\s*оплату|накладн\w*|invoice|бланк)\s*(?:№|номер|n[oо])?\s*[.:]?\s*([A-ZА-Я0-9][A-ZА-Я0-9/-]{1,39})/i,
+  );
+  if (labeled?.[1] && !isBankAccountId(labeled[1])) return labeled[1];
+
+  for (const hit of text.matchAll(/(?:№|номер|n[oо])\s*[.:]?\s*([A-ZА-Я0-9][A-ZА-Я0-9/-]{2,39})/gi)) {
+    const value = hit[1];
+    if (isBankAccountId(value)) continue;
+    const before = text.slice(Math.max(0, hit.index! - 16), hit.index!).toLowerCase();
+    if (/р\s*\/\s*с|расч|кор\.?\s*сч|к\s*\/\s*с|лицевой|бик/.test(before)) continue;
+    return value;
+  }
+  return "";
+}
+
+function isBankAccountId(value: string) {
+  const digits = value.replace(/\D/g, "");
+  return digits.length >= 16 && digits.length <= 20;
+}
+
 export function parseSupplyText(text: string, brands: KnownBrand[]): ParsedSheet {
   const rows: ParsedRow[] = [];
   const seen = new Set<string>();
   for (const block of blocksFromText(text)) {
     const row = parseBlock(block, brands);
     if (!row) continue;
-    const key = `${fold(row.brandName)}|${fold(row.lineName)}|${fold(row.flavorName)}|${row.packGrams}`;
+    const key = `${fold(row.brandName)}|${fold(row.lineName)}|${fold(row.flavorName)}|${row.packGrams}|${row.packs}|${row.priceKopecks}`;
     if (seen.has(key)) continue;
     seen.add(key);
     rows.push(row);
   }
   const supplierHit = text.match(/ООО\s*[«"]([^»"]{2,60})[»"]/i);
-  // Avoid bare "N" (matches inside Pineapple etc.) — need № / No / номер.
-  const documentHit = text.match(/(?:№|номер|n[oо])\s*[.:]?\s*([A-ZА-Я0-9-]{4,})/i);
   return {
     supplier: supplierHit ? `ООО «${supplierHit[1].trim()}»` : "",
-    document: documentHit?.[1] ?? "",
-    rows: rows.slice(0, 80),
+    document: extractDocumentId(text),
+    rows: rows.slice(0, 120),
   };
 }
 

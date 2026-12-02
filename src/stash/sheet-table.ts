@@ -1,4 +1,11 @@
-import { parseSupplyText, type KnownBrand, type ParsedRow, type ParsedSheet } from "./invoice";
+import {
+  parseSupplyText,
+  packSize,
+  splitTitle,
+  type KnownBrand,
+  type ParsedRow,
+  type ParsedSheet,
+} from "./invoice";
 import { isPackGrams } from "./packs";
 
 /** Split a CSV/TSV line with quotes. */
@@ -51,6 +58,7 @@ type Col =
   | "grams"
   | "packs"
   | "price"
+  | "sum"
   | "supplier"
   | "document";
 
@@ -60,7 +68,8 @@ const HEADER_MAP: Array<{ col: Col; keys: string[] }> = [
   { col: "name", keys: ["name", "flavor", "аромат", "вкус", "товар", "наименование", "номенклатура"] },
   { col: "grams", keys: ["grams", "gram", "вес", "грамм", "фасовка", "packgrams"] },
   { col: "packs", keys: ["packs", "qty", "количество", "колво", "пачек", "пачки", "pack", "шт"] },
-  { col: "price", keys: ["price", "цена", "стоимость", "ценапачки"] },
+  { col: "price", keys: ["price", "цена", "ценапачки", "ценаед"] },
+  { col: "sum", keys: ["sum", "сумма", "стоимость", "итог"] },
   { col: "supplier", keys: ["supplier", "поставщик", "продавец"] },
   { col: "document", keys: ["document", "doc", "номердокумента", "счетфактура", "счётфактура", "invoice"] },
 ];
@@ -92,6 +101,7 @@ function parseIntSafe(raw: string): number | null {
 
 function matchBrand(name: string, brands: KnownBrand[]): KnownBrand | null {
   const key = name.trim().toLowerCase().replaceAll("ё", "е");
+  if (!key) return null;
   return brands.find((b) => b.name.toLowerCase().replaceAll("ё", "е") === key) ?? null;
 }
 
@@ -108,7 +118,7 @@ export function parseSheetTable(text: string, brands: KnownBrand[]): ParsedSheet
     const headerCells = splitDelimitedLine(lines[0], delim);
     const cols = mapHeaders(headerCells);
     const hasName = cols.name != null || cols.brand != null;
-    const hasQty = cols.packs != null || cols.grams != null;
+    const hasQty = cols.packs != null || cols.grams != null || cols.price != null;
     if (hasName && hasQty && headerCells.length >= 2) {
       const rows: ParsedRow[] = [];
       let supplier = "";
@@ -120,29 +130,55 @@ export function parseSheetTable(text: string, brands: KnownBrand[]): ParsedSheet
         const nameRaw =
           cols.name != null ? cells[cols.name] || "" : brandRaw ? "" : cells[0] || "";
         const title = [brandRaw, lineRaw, nameRaw].filter(Boolean).join(" ");
-        const grams =
+        const gramsCol =
           cols.grams != null ? parseIntSafe(cells[cols.grams] || "") : null;
-        const packs =
-          cols.packs != null ? parseIntSafe(cells[cols.packs] || "") : 1;
-        const priceRub =
+        const packsCol =
+          cols.packs != null ? parseIntSafe(cells[cols.packs] || "") : null;
+        const priceCol =
           cols.price != null ? parseRub(cells[cols.price] || "") : null;
+        const sumCol = cols.sum != null ? parseRub(cells[cols.sum] || "") : null;
         if (cols.supplier != null && !supplier) supplier = (cells[cols.supplier] || "").slice(0, 80);
-        if (cols.document != null && !document) document = (cells[cols.document] || "").slice(0, 40);
+        if (cols.document != null && !document) {
+          const doc = (cells[cols.document] || "").trim();
+          // Never take a bank account as the blank number.
+          if (doc && !/^\d{16,20}$/.test(doc.replace(/\D/g, ""))) document = doc.slice(0, 40);
+        }
 
-        const packGrams = grams && isPackGrams(grams) ? grams : null;
-        if (!title || !packGrams || !packs || packs < 1 || packs > 500 || !priceRub) {
-          // Try free-text parse of the row if columns are messy.
-          const fallback = parseSupplyText(line, brands);
+        const packGrams =
+          (gramsCol && isPackGrams(gramsCol) ? gramsCol : 0) ||
+          packSize(title) ||
+          packSize(cells.join(" "));
+        let packs = packsCol && packsCol >= 1 && packsCol <= 500 ? packsCol : 0;
+        let priceRub = priceCol;
+        if ((!priceRub || priceRub <= 0) && sumCol && packs > 0) priceRub = sumCol / packs;
+        if ((!packs || packs < 1) && priceRub && sumCol && sumCol >= priceRub) {
+          const guessed = Math.round(sumCol / priceRub);
+          if (guessed >= 1 && guessed <= 500) packs = guessed;
+        }
+        if (!packs) packs = 1;
+
+        if (!title || !packGrams || !priceRub || priceRub <= 0) {
+          const fallback = parseSupplyText(line.replaceAll(delim, " "), brands);
           for (const row of fallback.rows) rows.push(row);
           continue;
         }
-        const known = matchBrand(brandRaw, brands);
-        const flavorName = (nameRaw || title).trim().slice(0, 80);
-        if (!flavorName) continue;
+
+        const split = splitTitle(title);
+        const known =
+          matchBrand(brandRaw, brands) ||
+          matchBrand(split.brandName, brands) ||
+          null;
+        const brandName = known?.name || split.brandName || brandRaw.trim();
+        const flavorName = (split.flavorName || nameRaw || title).trim().slice(0, 80);
+        if (!brandName || !flavorName) {
+          const fallback = parseSupplyText(line.replaceAll(delim, " "), brands);
+          for (const row of fallback.rows) rows.push(row);
+          continue;
+        }
         rows.push({
-          brandName: known?.name ?? brandRaw.trim() ?? flavorName,
+          brandName,
           brandId: known?.id ?? null,
-          lineName: lineRaw.trim().slice(0, 40),
+          lineName: (lineRaw.trim() || split.lineName).slice(0, 40),
           flavorName,
           packGrams,
           packs,
@@ -150,7 +186,7 @@ export function parseSheetTable(text: string, brands: KnownBrand[]): ParsedSheet
         });
       }
       if (rows.length) {
-        return { supplier, document, rows: rows.slice(0, 80) };
+        return { supplier, document, rows: rows.slice(0, 120) };
       }
     }
   }
