@@ -182,10 +182,15 @@
 
 @media (prefers-reduced-motion: reduce) {
   .rise-in,
-  .menu-item-row {
+  .menu-item-row,
+  .aura-nav-progress {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
+  }
+
+  html {
+    scroll-behavior: auto;
   }
 }
 
