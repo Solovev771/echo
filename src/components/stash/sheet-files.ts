@@ -11,15 +11,15 @@ const ALLOWED_EXT = [".pdf", ".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif"]
 function assertSupportedFile(file: File) {
   const name = file.name.toLowerCase();
   const ext = name.includes(".") ? name.slice(name.lastIndexOf(".")) : "";
-  if (/\.(xlsx|xls|csv|doc|docx|rtf|txt)$/i.test(name)) {
-    throw new Error("Excel/Word сюда не подходит. Нужен PDF или фото таблицы (JPG, PNG, HEIC).");
+  if (/\.(doc|docx|rtf)$/i.test(name)) {
+    throw new Error("Word сюда не подходит. Нужен PDF, фото, CSV или Excel.");
   }
   const typed =
     file.type === "application/pdf" ||
     file.type.startsWith("image/") ||
     ALLOWED_EXT.includes(ext);
   if (!typed) {
-    throw new Error("Этот формат не читается. Пришлите PDF или фото бланка.");
+    throw new Error("Этот формат не читается. Пришлите PDF, фото, CSV или Excel.");
   }
   if (file.size > MAX_FILE_BYTES) {
     throw new Error("Файл больше 12 МБ. Сожмите PDF или сфотографируйте одну страницу.");

@@ -274,7 +274,8 @@ export function parseSupplyText(text: string, brands: KnownBrand[]): ParsedSheet
     rows.push(row);
   }
   const supplierHit = text.match(/ООО\s*[«"]([^»"]{2,60})[»"]/i);
-  const documentHit = text.match(/(?:№|N)\s*([A-ZА-Я0-9-]{4,})/i);
+  // Avoid bare "N" (matches inside Pineapple etc.) — need № / No / номер.
+  const documentHit = text.match(/(?:№|номер|n[oо])\s*[.:]?\s*([A-ZА-Я0-9-]{4,})/i);
   return {
     supplier: supplierHit ? `ООО «${supplierHit[1].trim()}»` : "",
     document: documentHit?.[1] ?? "",

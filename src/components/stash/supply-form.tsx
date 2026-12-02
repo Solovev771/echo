@@ -13,12 +13,11 @@ import {
 } from "@/components/stash/kit";
 import dynamic from "next/dynamic";
 import { PackPicker } from "@/components/stash/flavor-actions";
-import { filesToJpegs } from "@/components/stash/sheet-files";
-
 const InvoiceReview = dynamic(
   () => import("@/components/stash/invoice-review").then((m) => m.InvoiceReview),
   { ssr: false },
 );
+import { readSupplyFiles, readSupplyPaste } from "@/components/stash/sheet-read-client";
 import { positions } from "@/stash/format";
 import type { ParsedRow } from "@/stash/invoice";
 import {
@@ -121,6 +120,9 @@ export function SupplyForm({
   const [extraBrands, setExtraBrands] = useState<Brand[]>([]);
   const [sheet, setSheet] = useState<{ supplier: string; document: string; rows: ParsedRow[] } | null>(null);
   const [reading, setReading] = useState<"file" | "sheet" | null>(null);
+  const [readStatus, setReadStatus] = useState("");
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [pasteText, setPasteText] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
 
@@ -348,47 +350,54 @@ export function SupplyForm({
     setDraft((d) => ({ ...d, lines: d.lines.filter((l) => l.key !== key) }));
   }
 
+  async function openSheet(result: { supplier: string; document: string; rows: ParsedRow[] }) {
+    if (!result.rows.length) {
+      setError("Позиций не нашлось. Проверьте файл или впишите строки вручную.");
+      return;
+    }
+    setSheet({
+      supplier: result.supplier ?? "",
+      document: result.document ?? "",
+      rows: result.rows,
+    });
+  }
+
   async function readSheet(list: File[]) {
     if (list.length === 0) return;
     setReading("file");
+    setReadStatus("Готовлю…");
     setError("");
     try {
-      const images = await filesToJpegs(list);
+      const known = brands.map((b) => ({ id: b.id, name: b.name }));
       setReading("sheet");
-      // Server budget is 60s; fail with a clear tip before the platform HTML 504.
-      const res = await stashFetch(
-        "/api/stash/supplies/read",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ images }),
-        },
-        70_000,
-      );
-      const data = (await res.json().catch(() => ({}))) as {
-        error?: string;
-        supplier?: string;
-        document?: string;
-        rows?: ParsedRow[];
-      };
-      if (!res.ok || !data.rows?.length) {
-        if (res.status === 504 || res.status === 502 || res.status === 503) {
-          setError(
-            data.error ||
-              "Сервер не успел прочитать бланк (VPN/сеть). Попробуйте одно фото таблицы или впишите вручную.",
-          );
-          return;
-        }
-        setError(data.error || "Бланк не разобрался. Можно вписать позиции вручную ниже.");
-        return;
-      }
-      setSheet({ supplier: data.supplier ?? "", document: data.document ?? "", rows: data.rows });
+      const result = await readSupplyFiles(list, known, setReadStatus);
+      await openSheet(result);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Файл не открылся");
+      setPasteOpen(true);
     } finally {
       setReading(null);
+      setReadStatus("");
       if (fileRef.current) fileRef.current.value = "";
       if (cameraRef.current) cameraRef.current.value = "";
+    }
+  }
+
+  async function readPasted() {
+    setReading("sheet");
+    setReadStatus("Разбираю текст…");
+    setError("");
+    try {
+      const known = brands.map((b) => ({ id: b.id, name: b.name }));
+      const result = await readSupplyPaste(pasteText, known);
+      await openSheet(result);
+      setPasteOpen(false);
+      setPasteText("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Текст не разобрался");
+    } finally {
+      setReading(null);
+      setReadStatus("");
     }
   }
 
@@ -496,9 +505,8 @@ export function SupplyForm({
           <div>
             <h2 className="text-[11px] tracking-[0.2em] text-[var(--aura-muted)] uppercase">Бланк</h2>
             <p className="mt-1 text-sm text-[var(--aura-muted)]">
-              Сфотографируйте таблицу или выберите PDF / JPG / PNG / HEIC (до 3 стр.). Excel не
-              читается — только скан или фото. Сначала проверка бланка, потом отправка
-              администратору.
+              PDF, фото (JPG/PNG/HEIC), CSV или Excel — до 3 стр. Сначала проверка строк, потом
+              отправка администратору. Если файл капризный — вставьте текст бланка.
             </p>
           </div>
           <input
@@ -515,7 +523,7 @@ export function SupplyForm({
           <input
             ref={fileRef}
             type="file"
-            accept="application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif,.pdf,.jpg,.jpeg,.png,.webp,.heic,.heif"
+            accept="application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif,text/csv,text/plain,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.csv,.tsv,.txt,.xlsx,.xls"
             multiple
             className="sr-only"
             onChange={(e) => {
@@ -523,7 +531,7 @@ export function SupplyForm({
               if (files.length) void readSheet(files);
             }}
           />
-          <div className="grid grid-cols-2 gap-2 sm:w-auto">
+          <div className="grid grid-cols-2 gap-2 sm:w-auto sm:grid-cols-3">
             <SecondaryButton
               type="button"
               disabled={reading !== null}
@@ -531,7 +539,7 @@ export function SupplyForm({
               aria-label="Сфотографировать бланк поставки"
             >
               <Camera className="size-4" aria-hidden />
-              {reading === "file" ? "Готовлю…" : "Фото"}
+              {reading ? "…" : "Фото"}
             </SecondaryButton>
             <SecondaryButton
               type="button"
@@ -540,14 +548,43 @@ export function SupplyForm({
               aria-label="Выбрать файл бланка поставки"
             >
               <FileUp className="size-4" aria-hidden />
-              {reading === "sheet" ? "Читаю…" : "Файл"}
+              {reading ? "…" : "Файл"}
+            </SecondaryButton>
+            <SecondaryButton
+              type="button"
+              disabled={reading !== null}
+              onClick={() => setPasteOpen((v) => !v)}
+              aria-label="Вставить текст бланка"
+              className="col-span-2 sm:col-span-1"
+            >
+              Текст
             </SecondaryButton>
           </div>
         </div>
         {reading ? (
-          <p className="mt-3 text-sm text-[#f0a65a]">
-            {reading === "file" ? "Готовлю страницы…" : "Читаю бланк…"}
-          </p>
+          <p className="mt-3 text-sm text-[#f0a65a]">{readStatus || "Читаю бланк…"}</p>
+        ) : null}
+        {pasteOpen ? (
+          <div className="mt-3 space-y-2 rounded-xl border border-white/10 bg-black/25 p-3">
+            <p className="text-xs text-[var(--aura-muted)]">
+              Вставьте строки с бланка (аромат, граммы, пачки, цена) или CSV.
+            </p>
+            <textarea
+              value={pasteText}
+              onChange={(e) => setPasteText(e.target.value)}
+              rows={6}
+              className={`${inputClass} min-h-[8rem] resize-y font-mono text-[13px]`}
+              placeholder={"Darkside Cosmo 100 г 2 шт 2400\nMustHave Pineapple 125 г 3 шт 3600"}
+            />
+            <div className="flex flex-wrap gap-2">
+              <PrimaryButton type="button" disabled={reading !== null || pasteText.trim().length < 8} onClick={() => void readPasted()}>
+                Разобрать текст
+              </PrimaryButton>
+              <SecondaryButton type="button" onClick={() => setPasteOpen(false)}>
+                Скрыть
+              </SecondaryButton>
+            </div>
+          </div>
         ) : null}
       </section>
 
