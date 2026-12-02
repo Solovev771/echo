@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   Blend,
+  Building2,
   ChevronRight,
   ClipboardCheck,
   ClipboardList,
@@ -44,9 +45,18 @@ function currentVenueSlug(pathname: string, venues: ShellVenue[]) {
   return venues.find((v) => v.slug === segment)?.slug ?? null;
 }
 
-const VENUE_SUBPAGES = ["low", "history", "supplies", "mixes", "chefs", "inventory", "shifts"];
+const VENUE_SUBPAGES = [
+  "low",
+  "history",
+  "supplies",
+  "suppliers",
+  "mixes",
+  "chefs",
+  "inventory",
+  "shifts",
+];
 
-/** "/low", "/history" or "/supplies" for venue sections (including nested supply pages), else "". */
+/** "/low", "/history", "/supplies"… for venue sections (including nested supply pages), else "". */
 function venueSubpage(pathname: string) {
   const segment = pathname.split("/")[3] ?? "";
   return VENUE_SUBPAGES.includes(segment) ? `/${segment}` : "";
@@ -98,6 +108,14 @@ export function StashShell({
           short: "Поставки",
           icon: Truck,
           active: venueSubpage(pathname) === "/supplies",
+          badge: 0,
+        },
+        {
+          href: `/stash/${venue.slug}/suppliers`,
+          label: "Поставщики",
+          short: "Поставщ.",
+          icon: Building2,
+          active: venueSubpage(pathname) === "/suppliers",
           badge: 0,
         },
         {
@@ -293,6 +311,7 @@ export function StashShell({
                 .filter(
                   (item) =>
                     !item.href.endsWith("/supplies") &&
+                    !item.href.endsWith("/suppliers") &&
                     !item.href.endsWith("/mixes") &&
                     !item.href.endsWith("/chefs"),
                 )
@@ -305,6 +324,7 @@ export function StashShell({
                 aria-haspopup="dialog"
                 className={`stash-hit relative flex h-16 flex-col items-center justify-center gap-1 rounded-lg border border-transparent text-[11px] font-medium ${
                   venueSubpage(pathname) === "/supplies" ||
+                  venueSubpage(pathname) === "/suppliers" ||
                   venueSubpage(pathname) === "/shifts" ||
                   venueSubpage(pathname) === "/mixes" ||
                   venueSubpage(pathname) === "/chefs" ||
@@ -317,6 +337,7 @@ export function StashShell({
                 <Menu className="size-5" aria-hidden />
                 Ещё
                 {venueSubpage(pathname) === "/supplies" ||
+                venueSubpage(pathname) === "/suppliers" ||
                 venueSubpage(pathname) === "/shifts" ||
                 venueSubpage(pathname) === "/mixes" ||
                 venueSubpage(pathname) === "/chefs" ||
@@ -357,6 +378,12 @@ export function StashShell({
                   hint="Пересчитать полку и вписать факт"
                 />
                 <SheetLink href={`/stash/${venue.slug}/supplies`} icon={Truck} label="Поставки" hint="Все приёмки табака" />
+                <SheetLink
+                  href={`/stash/${venue.slug}/suppliers`}
+                  icon={Building2}
+                  label="Поставщики"
+                  hint="Средние цены пачек по полю «Поставщик»"
+                />
                 {isStaff ? (
                   <SheetLink
                     href="/stash/my"
