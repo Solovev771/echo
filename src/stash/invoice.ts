@@ -430,10 +430,15 @@ function normalizeInvoiceText(text: string): string {
     .replace(/-\n(?=\S)/g, "")
     .replace(/\(\s*\n\s*/g, "(")
     .replace(/\n\s*\)/g, ")");
-  // Join wrapped product lines, but never glue «Общий вес / Итого» onto the aroma.
+  // Join wrapped product lines, but never glue the next product or «Итого» onto aroma.
   return base.replace(/\n(?=[a-zа-яё])/gi, (match, offset, full) => {
     const nextLine = (full.slice(offset + 1).split(/\n/, 1)[0] || "").trim();
     if (isTableEnd(nextLine) || looksLikeFooter(nextLine)) return "\n";
+    if (isProductStart(nextLine)) return "\n";
+    if (/^(?:табак|кальянн|смесь)(?=\s|$|[^а-яёa-z0-9])/i.test(nextLine)) return "\n";
+    if (findBrand(nextLine) && (packSize(nextLine) || /шт/i.test(nextLine) || hasMoney(nextLine))) {
+      return "\n";
+    }
     return " ";
   });
 }
