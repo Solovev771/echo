@@ -4,12 +4,7 @@ import {
   formatKopecksAsRub,
   formatRub,
 } from "@/stash/shift-parse";
-import {
-  formatMonthLabel,
-  getShiftStats,
-  listShiftMonthTabs,
-  resolveShiftMonth,
-} from "@/stash/shifts";
+import { formatMonthLabel, loadShiftStatsPage } from "@/stash/shifts";
 import { ShiftMonthTabs } from "@/components/stash/shift-month-tabs";
 
 export const dynamic = "force-dynamic";
@@ -31,9 +26,7 @@ export default async function ShiftStatsPage({
 }) {
   const [{ venue: slug }, { month: monthParam }] = await Promise.all([params, searchParams]);
   const { venue } = await requireVenueAccess(slug);
-  const monthTabs = await listShiftMonthTabs(venue.id);
-  const month = resolveShiftMonth(monthParam, monthTabs);
-  const stats = await getShiftStats(venue.id, { month });
+  const { tabs: monthTabs, month, stats } = await loadShiftStatsPage(venue.id, monthParam);
   const monthLabel = formatMonthLabel(month);
   const maxWeekCash = Math.max(...stats.weekdays.map((w) => w.avgCashRub), 1);
   const maxItemQty = Math.max(...stats.items.map((i) => i.qty), 1);

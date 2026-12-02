@@ -6,12 +6,7 @@ import {
   formatRub,
   formatShiftDate,
 } from "@/stash/shift-parse";
-import {
-  formatMonthLabel,
-  listShiftMonthTabs,
-  listShiftReports,
-  resolveShiftMonth,
-} from "@/stash/shifts";
+import { formatMonthLabel, loadShiftListPage } from "@/stash/shifts";
 import { ShiftDeleteButton } from "@/components/stash/shift-delete-button";
 import { ShiftForm } from "@/components/stash/shift-form";
 import { ShiftMonthTabs } from "@/components/stash/shift-month-tabs";
@@ -27,9 +22,7 @@ export default async function ShiftsPage({
 }) {
   const [{ venue: slug }, { month: monthParam }] = await Promise.all([params, searchParams]);
   const { venue } = await requireVenueAccess(slug);
-  const monthTabs = await listShiftMonthTabs(venue.id);
-  const month = resolveShiftMonth(monthParam, monthTabs);
-  const rows = await listShiftReports(venue.id, { month });
+  const { tabs: monthTabs, month, rows } = await loadShiftListPage(venue.id, monthParam);
   const monthLabel = formatMonthLabel(month);
 
   return (

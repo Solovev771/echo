@@ -1,9 +1,30 @@
 import { and, desc, eq, gte, inArray, lt, type SQL } from "drizzle-orm";
-import { db } from "./db";
+import { db, raw } from "./db";
 import { id } from "./ids";
 import { menuAmountRub, menuPriceRub, resolveHookahMenu } from "./hookah-menu";
 import { normalizeKmName, parseShiftText, type ParsedShift } from "./shift-parse";
 import { shiftHookahItems, shiftReports, shiftStaff } from "./schema";
+
+/** List/stats never need the pasted closing-shift blob — skip it on every month switch. */
+const SHIFT_LIST_COLUMNS = {
+  id: true,
+  shiftDate: true,
+  totalCashRub: true,
+  points: true,
+  adminName: true,
+  hookahCount: true,
+  hookahCashKopecks: true,
+  userName: true,
+  createdAt: true,
+} as const;
+
+const SHIFT_STATS_COLUMNS = {
+  id: true,
+  shiftDate: true,
+  totalCashRub: true,
+  hookahCount: true,
+  hookahCashKopecks: true,
+} as const;
 
 const MONTH_KEY_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -50,11 +71,13 @@ export function moscowMonthKey(now = new Date()): string {
 export function formatMonthLabel(monthKey: string): string {
   const [y, m] = monthKey.split("-").map(Number);
   if (!y || !m) return monthKey;
-  const label = new Date(Date.UTC(y, m - 1, 1, 12)).toLocaleDateString("ru-RU", {
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+  const label = new Date(Date.UTC(y, m - 1, 1, 12))
+    .toLocaleDateString("ru-RU", {
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    })
+    .replace(/\s*г\.?\s*$/u, "");
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
@@ -81,16 +104,20 @@ function venueMonthWhere(venueId: string, monthKey?: string | null): SQL {
 
 /** Months that have reports, plus the current Moscow month (even if empty). Newest first. */
 export async function listShiftMonthTabs(venueId: string): Promise<ShiftMonthTab[]> {
-  const rows = await db().query.shiftReports.findMany({
-    where: eq(shiftReports.venueId, venueId),
-    columns: { shiftDate: true },
-    orderBy: [desc(shiftReports.shiftDate)],
+  // One grouped round-trip instead of pulling every shift_date row over the wire.
+  const result = await raw().execute({
+    sql: `SELECT substr(shift_date, 1, 7) AS m, COUNT(*) AS c
+          FROM shift_reports
+          WHERE venue_id = ?
+          GROUP BY m
+          ORDER BY m DESC`,
+    args: [venueId],
   });
   const counts = new Map<string, number>();
-  for (const row of rows) {
-    const key = monthKeyFromShiftDate(row.shiftDate);
-    if (!key) continue;
-    counts.set(key, (counts.get(key) ?? 0) + 1);
+  for (const row of result.rows) {
+    const key = String(row.m ?? "");
+    if (!MONTH_KEY_RE.test(key)) continue;
+    counts.set(key, Number(row.c) || 0);
   }
   const current = moscowMonthKey();
   if (!counts.has(current)) counts.set(current, 0);
@@ -113,6 +140,44 @@ export function resolveShiftMonth(
   return tabs[0]?.key ?? moscowMonthKey();
 }
 
+/**
+ * Guess the month before tabs return so list/stats can run in parallel with the GROUP BY.
+ * Current Moscow month is always injected into tabs and sorts first, so no-param → current.
+ */
+function guessShiftMonth(requested: string | undefined | null): string {
+  return parseMonthKey(requested) ?? moscowMonthKey();
+}
+
+export async function loadShiftListPage(
+  venueId: string,
+  monthParam?: string | null,
+): Promise<{ tabs: ShiftMonthTab[]; month: string; rows: ShiftListRow[] }> {
+  const guess = guessShiftMonth(monthParam);
+  const [tabs, guessedRows] = await Promise.all([
+    listShiftMonthTabs(venueId),
+    listShiftReports(venueId, { month: guess }),
+  ]);
+  const month = resolveShiftMonth(monthParam, tabs);
+  if (month === guess) return { tabs, month, rows: guessedRows };
+  const rows = await listShiftReports(venueId, { month });
+  return { tabs, month, rows };
+}
+
+export async function loadShiftStatsPage(
+  venueId: string,
+  monthParam?: string | null,
+): Promise<{ tabs: ShiftMonthTab[]; month: string; stats: ShiftStats }> {
+  const guess = guessShiftMonth(monthParam);
+  const [tabs, guessedStats] = await Promise.all([
+    listShiftMonthTabs(venueId),
+    getShiftStats(venueId, { month: guess }),
+  ]);
+  const month = resolveShiftMonth(monthParam, tabs);
+  if (month === guess) return { tabs, month, stats: guessedStats };
+  const stats = await getShiftStats(venueId, { month });
+  return { tabs, month, stats };
+}
+
 export async function listShiftReports(
   venueId: string,
   options: { month?: string | null; limit?: number } = {},
@@ -121,18 +186,24 @@ export async function listShiftReports(
   const limit = options.limit ?? (month ? 120 : 60);
   const rows = await db().query.shiftReports.findMany({
     where: venueMonthWhere(venueId, month),
+    columns: SHIFT_LIST_COLUMNS,
     orderBy: [desc(shiftReports.shiftDate), desc(shiftReports.createdAt)],
     limit,
   });
   if (rows.length === 0) return [];
   const ids = rows.map((r) => r.id);
   const [staff, items] = await Promise.all([
-    db().query.shiftStaff.findMany({ where: inArray(shiftStaff.reportId, ids) }),
-    db().query.shiftHookahItems.findMany({ where: inArray(shiftHookahItems.reportId, ids) }),
+    db().query.shiftStaff.findMany({
+      where: and(inArray(shiftStaff.reportId, ids), eq(shiftStaff.role, "km")),
+      columns: { reportId: true, name: true, salaryRub: true },
+    }),
+    db().query.shiftHookahItems.findMany({
+      where: inArray(shiftHookahItems.reportId, ids),
+      columns: { reportId: true, name: true, qty: true },
+    }),
   ]);
   const kmByReport = new Map<string, Array<{ name: string; salaryRub: number }>>();
   for (const s of staff) {
-    if (s.role !== "km") continue;
     const list = kmByReport.get(s.reportId) ?? [];
     list.push({ name: s.name, salaryRub: s.salaryRub });
     kmByReport.set(s.reportId, list);
@@ -357,6 +428,7 @@ export async function getShiftStats(
   const month = parseMonthKey(options.month);
   const rows = await db().query.shiftReports.findMany({
     where: venueMonthWhere(venueId, month),
+    columns: SHIFT_STATS_COLUMNS,
     orderBy: [desc(shiftReports.shiftDate)],
   });
   if (rows.length === 0) {
@@ -384,13 +456,18 @@ export async function getShiftStats(
 
   const ids = rows.map((r) => r.id);
   const [staff, items] = await Promise.all([
-    db().query.shiftStaff.findMany({ where: inArray(shiftStaff.reportId, ids) }),
-    db().query.shiftHookahItems.findMany({ where: inArray(shiftHookahItems.reportId, ids) }),
+    db().query.shiftStaff.findMany({
+      where: and(inArray(shiftStaff.reportId, ids), eq(shiftStaff.role, "km")),
+      columns: { name: true, salaryRub: true },
+    }),
+    db().query.shiftHookahItems.findMany({
+      where: inArray(shiftHookahItems.reportId, ids),
+      columns: { name: true, qty: true },
+    }),
   ]);
 
   const kmMap = new Map<string, { shifts: number; totalSalaryRub: number }>();
   for (const s of staff) {
-    if (s.role !== "km") continue;
     const key = normalizeKmName(s.name);
     const cur = kmMap.get(key) ?? { shifts: 0, totalSalaryRub: 0 };
     cur.shifts += 1;
