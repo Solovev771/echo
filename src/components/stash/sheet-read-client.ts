@@ -5,7 +5,7 @@ import { parseSheetTable, pickRichestSheet } from "@/stash/sheet-table";
 import { fileToJpegs, filesToJpegs } from "@/components/stash/sheet-files";
 
 /** Bumped when client parse logic changes — visible in UI to confirm deploy. */
-export const SUPPLY_PARSE_VERSION = "parse-v4";
+export const SUPPLY_PARSE_VERSION = "parse-v5";
 
 function isTableFile(file: File) {
   const name = file.name.toLowerCase();
@@ -55,6 +55,65 @@ async function readTableFile(file: File, brands: KnownBrand[]): Promise<ParsedSh
   return sheet;
 }
 
+type PdfTextItem = {
+  str?: string;
+  hasEOL?: boolean;
+  transform?: number[];
+};
+
+/**
+ * pdf.js TextContent items are fragments. Joining with spaces alone collapses
+ * every row into one line and our invoice parser returns 0 rows → OCR →
+ * «Не разобрал бланк». Prefer hasEOL; fall back to Y clustering.
+ */
+function pdfItemsToText(items: PdfTextItem[]): string {
+  const usable = items.filter((item) => typeof item.str === "string");
+  if (!usable.length) return "";
+
+  const eolCount = usable.filter((item) => item.hasEOL).length;
+  if (eolCount > 0) {
+    let out = "";
+    for (const item of usable) {
+      out += item.str ?? "";
+      if (item.hasEOL) out += "\n";
+    }
+    return out;
+  }
+
+  const withPos = usable.filter(
+    (item) => Array.isArray(item.transform) && item.transform.length >= 6,
+  );
+  if (withPos.length < 2) {
+    return usable.map((item) => item.str ?? "").join(" ");
+  }
+
+  const sorted = [...withPos].sort((a, b) => {
+    const ya = a.transform![5];
+    const yb = b.transform![5];
+    if (Math.abs(ya - yb) > 2.5) return yb - ya;
+    return a.transform![4] - b.transform![4];
+  });
+
+  const lines: string[] = [];
+  let lastY: number | null = null;
+  let buf = "";
+  for (const item of sorted) {
+    const str = item.str ?? "";
+    if (!str) continue;
+    const y = item.transform![5];
+    if (lastY != null && Math.abs(y - lastY) > 2.5) {
+      if (buf.trim()) lines.push(buf.trim());
+      buf = str;
+    } else {
+      if (buf && !buf.endsWith(" ") && !str.startsWith(" ")) buf += " ";
+      buf += str;
+    }
+    lastY = y;
+  }
+  if (buf.trim()) lines.push(buf.trim());
+  return lines.join("\n");
+}
+
 async function pdfTextIfAny(file: File): Promise<string> {
   const name = file.name.toLowerCase();
   if (!(file.type === "application/pdf" || name.endsWith(".pdf"))) return "";
@@ -68,7 +127,7 @@ async function pdfTextIfAny(file: File): Promise<string> {
   for (let n = 1; n <= pages; n += 1) {
     const page = await doc.getPage(n);
     const content = await page.getTextContent();
-    parts.push(content.items.map((item) => ("str" in item ? String(item.str) : "")).join(" "));
+    parts.push(pdfItemsToText(content.items as PdfTextItem[]));
   }
   return parts.join("\n");
 }
@@ -128,9 +187,14 @@ async function tryServerRead(images: string[]): Promise<ParsedSheet | null> {
 
 function brandHits(text: string) {
   return (
-    text.match(/sebero|себер|blackburn|блэкберн|deus|деус|jent|джент|darkside|musthave|spectrum/gi) ||
-    []
+    text.match(
+      /sebero|себер|blackburn|блэкберн|deus|деус|jent|джент|darkside|дарксайд|musthave|мастхэв|spectrum|спектрум|trofimoff|трофимофф|overdose|овердоз|хулиган|hooligan|banger|бангер|satyr|сатир|sarma|сарма|kraken|кракен|wave|вейв/gi,
+    ) || []
   ).length;
+}
+
+function parseFromText(text: string, brands: KnownBrand[]): ParsedSheet {
+  return pickRichestSheet(parseSupplyText(text, brands), parseSheetTable(text, brands));
 }
 
 /**
@@ -151,14 +215,19 @@ export async function readSupplyFiles(
   }
 
   // Digital PDF with a text layer — no OCR needed.
+  let sawPdfText = false;
   for (const file of files) {
-    onStatus?.("Смотрю текст в PDF…");
+    onStatus?.(`Смотрю текст в PDF… (${SUPPLY_PARSE_VERSION})`);
     const text = await pdfTextIfAny(file);
     if (text.replace(/\s/g, "").length > 40) {
-      const sheet = pickRichestSheet(parseSupplyText(text, brands), parseSheetTable(text, brands));
-      // Don't accept 1–2 accidental rows when the PDF names dozens of brands.
-      if (sheet.rows.length >= 3 || brandHits(text) <= 3) {
-        if (sheet.rows.length) return sheet;
+      sawPdfText = true;
+      const sheet = parseFromText(text, brands);
+      // Always keep any real rows. Old gate discarded 1–2 hits when brandHits>3
+      // and then OCR often failed → «Не разобрал бланк».
+      if (sheet.rows.length) return sheet;
+      // Dense brand noise with zero rows: still try OCR, but do not pretend success.
+      if (brandHits(text) === 0) {
+        // Likely not an invoice text layer — fall through.
       }
     }
   }
@@ -169,7 +238,14 @@ export async function readSupplyFiles(
   onStatus?.("Пробую быстрое чтение…");
   const fromServer = await tryServerRead(images);
 
-  const ocrText = await ocrImages(images, onStatus);
+  let ocrText = "";
+  let ocrError: string | null = null;
+  try {
+    ocrText = await ocrImages(images, onStatus);
+  } catch (err) {
+    ocrError = err instanceof Error ? err.message : "OCR не запустился";
+  }
+
   const fromOcr = pickRichestSheet(
     parseSupplyText(ocrText, brands),
     parseSheetTable(ocrText, brands),
@@ -177,8 +253,20 @@ export async function readSupplyFiles(
   );
   if (fromOcr.rows.length) return fromOcr;
 
+  if (ocrError) {
+    throw new Error(
+      `${ocrError}. ${
+        sawPdfText
+          ? "В PDF текст был, но позиции не собрались — вставьте строки ниже или пришлите Excel/CSV."
+          : "Пришлите CSV/Excel, вставьте текст ниже или впишите строки вручную."
+      }`,
+    );
+  }
+
   throw new Error(
-    "Не разобрал бланк. Пришлите CSV/Excel с колонками аромат·граммы·пачки·цена, вставьте текст ниже или впишите строки вручную.",
+    sawPdfText
+      ? "В PDF нашёл текст, но не собрал позиции. Вставьте строки бланка ниже или пришлите CSV/Excel."
+      : "Не разобрал бланк. Пришлите CSV/Excel с колонками аромат·граммы·пачки·цена, вставьте текст ниже или впишите строки вручную.",
   );
 }
 
@@ -192,3 +280,6 @@ export async function readSupplyPaste(text: string, brands: KnownBrand[]): Promi
 
 /** Expose single-file JPEG helper for tests / camera. */
 export { fileToJpegs };
+
+/** Test hook: rebuild PDF text the same way the browser import does. */
+export { pdfItemsToText };
