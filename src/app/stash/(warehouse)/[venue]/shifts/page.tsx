@@ -7,6 +7,7 @@ import {
   formatShiftDate,
 } from "@/stash/shift-parse";
 import { formatMonthLabel, loadShiftListPage } from "@/stash/shifts";
+import { HardNavLink } from "@/components/stash/hard-nav-link";
 import { ShiftDeleteButton } from "@/components/stash/shift-delete-button";
 import { ShiftMonthTabs } from "@/components/stash/shift-month-tabs";
 
@@ -37,20 +38,20 @@ export default async function ShiftsPage({
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <a
+            <HardNavLink
               href={`/stash/${slug}/shifts/new?${monthQ}`}
               className="stash-hit inline-flex h-10 items-center gap-1.5 rounded-xl border border-[var(--aura-amber)]/40 bg-[var(--aura-amber)]/10 px-3 text-sm text-[#f0a65a]"
             >
               <Plus className="size-3.5" aria-hidden />
               Новый
-            </a>
-            <a
+            </HardNavLink>
+            <HardNavLink
               href={`/stash/${slug}/shifts/stats?${monthQ}`}
               className="stash-hit inline-flex h-10 items-center gap-1.5 rounded-xl border border-white/12 bg-white/5 px-3 text-sm"
             >
               <BarChart3 className="size-3.5" aria-hidden />
               Статистика
-            </a>
+            </HardNavLink>
           </div>
         </div>
       </header>

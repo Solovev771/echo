@@ -25,19 +25,7 @@ import { AuraDialog } from "@/components/stash/kit";
 import { NavProgress } from "@/components/stash/nav-progress";
 import { shortVenueName } from "@/stash/stock-level";
 
-/** Full document navigation — soft Next RSC transitions stall on some desktops. */
-function HardLink({
-  href,
-  className,
-  children,
-  ...rest
-}: React.AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) {
-  return (
-    <a href={href} className={className} {...rest}>
-      {children}
-    </a>
-  );
-}
+import { HardNavLink as HardLink } from "@/components/stash/hard-nav-link";
 
 export type ShellVenue = {
   slug: string;

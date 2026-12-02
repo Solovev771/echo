@@ -5,6 +5,7 @@ import {
   formatRub,
 } from "@/stash/shift-parse";
 import { formatMonthLabel, loadShiftStatsPage } from "@/stash/shifts";
+import { HardNavLink } from "@/components/stash/hard-nav-link";
 import { ShiftMonthTabs } from "@/components/stash/shift-month-tabs";
 
 export const dynamic = "force-dynamic";
@@ -42,13 +43,13 @@ export default async function ShiftStatsPage({
               По отчётам за {monthLabel.toLowerCase()}.
             </p>
           </div>
-          <a
+          <HardNavLink
             href={`/stash/${slug}/shifts?month=${encodeURIComponent(month)}`}
             className="stash-hit inline-flex h-10 items-center gap-1.5 rounded-xl border border-white/12 bg-white/5 px-3 text-sm"
           >
             <ClipboardPen className="size-3.5" aria-hidden />
             К отчётам
-          </a>
+          </HardNavLink>
         </div>
       </header>
 
@@ -65,12 +66,12 @@ export default async function ShiftStatsPage({
           <p className="max-w-xs text-sm text-[var(--aura-muted)]">
             Сохраните хотя бы одну смену в этом месяце — здесь появятся ЗП, позиции и средние.
           </p>
-          <a
+          <HardNavLink
             href={`/stash/${slug}/shifts?month=${encodeURIComponent(month)}`}
             className="mt-2 text-sm text-[#f0a65a] hover:underline"
           >
             Добавить отчёт
-          </a>
+          </HardNavLink>
         </div>
       ) : (
         <>

@@ -1,4 +1,5 @@
 import type { ShiftMonthTab } from "@/stash/shifts";
+import { HardNavLink } from "@/components/stash/hard-nav-link";
 
 function hrefFor(basePath: string, month: string) {
   const sep = basePath.includes("?") ? "&" : "?";
@@ -25,10 +26,11 @@ export function ShiftMonthTabs({
     >
       {tabs.map((tab) => {
         const selected = tab.key === active;
+        const href = hrefFor(basePath, tab.key);
         return (
-          <a
+          <HardNavLink
             key={tab.key}
-            href={hrefFor(basePath, tab.key)}
+            href={href}
             role="tab"
             aria-selected={selected}
             aria-current={selected ? "page" : undefined}
@@ -40,7 +42,7 @@ export function ShiftMonthTabs({
           >
             <span>{tab.label}</span>
             <span className="text-xs tabular-nums opacity-70">{tab.count}</span>
-          </a>
+          </HardNavLink>
         );
       })}
     </nav>

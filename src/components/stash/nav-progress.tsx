@@ -18,7 +18,14 @@ export function NavProgress() {
       if (!anchor || anchor.target === "_blank" || anchor.hasAttribute("download")) return;
       const url = new URL(anchor.href, window.location.href);
       if (url.origin !== window.location.origin) return;
-      if (url.pathname === window.location.pathname) return;
+      // Month tabs only change ?month= — still a real navigation for the progress bar.
+      if (
+        url.pathname === window.location.pathname &&
+        url.search === window.location.search &&
+        url.hash === window.location.hash
+      ) {
+        return;
+      }
       setLeaving({ from: window.location.pathname, at: Date.now() });
     }
     document.addEventListener("click", onClick);
