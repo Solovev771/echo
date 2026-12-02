@@ -49,7 +49,8 @@ async function pdfTextIfAny(file: File): Promise<string> {
   const name = file.name.toLowerCase();
   if (!(file.type === "application/pdf" || name.endsWith(".pdf"))) return "";
   const pdfjs = await import("pdfjs-dist");
-  pdfjs.GlobalWorkerOptions.workerSrc = "/stash/pdf.worker.min.mjs";
+  // Served from /ocr/* so a /stash auth gate never returns HTML instead of the worker.
+  pdfjs.GlobalWorkerOptions.workerSrc = "/ocr/pdf.worker.min.mjs";
   const data = new Uint8Array(await file.arrayBuffer());
   const doc = await pdfjs.getDocument({ data }).promise;
   const pages = Math.min(doc.numPages, 3);

@@ -123,8 +123,11 @@ export function SupplyForm({
   const [readStatus, setReadStatus] = useState("");
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteText, setPasteText] = useState("");
+  const [importNote, setImportNote] = useState("");
+  const [manualOpen, setManualOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
+  const draftRef = useRef<HTMLElement | null>(null);
 
   const [brandId, setBrandId] = useState<string | null>(null);
   const [brandQuery, setBrandQuery] = useState("");
@@ -367,6 +370,7 @@ export function SupplyForm({
     setReading("file");
     setReadStatus("Готовлю…");
     setError("");
+    setImportNote("");
     try {
       const known = brands.map((b) => ({ id: b.id, name: b.name }));
       setReading("sheet");
@@ -402,10 +406,35 @@ export function SupplyForm({
   }
 
   function acceptSheet(rows: ParsedRow[], supplier: string, document: string) {
+    const ready = rows.filter((row) => row.brandId && isPackGrams(row.packGrams));
+    const existingKeys = new Set(draft.lines.map((line) => line.key));
+    let added = 0;
+    for (const row of ready) {
+      const brand = brands.find((item) => item.id === row.brandId);
+      if (!brand) continue;
+      const key = lineKey({
+        flavorId:
+          flavors.find(
+            (item) =>
+              item.brandId === row.brandId &&
+              item.lineName.trim().toLowerCase() === row.lineName.trim().toLowerCase() &&
+              item.name.trim().toLowerCase() === row.flavorName.trim().toLowerCase() &&
+              item.packGrams === row.packGrams,
+          )?.id ?? null,
+        brandId: brand.id,
+        lineName: row.lineName.trim(),
+        flavorName: row.flavorName.trim(),
+        packGrams: row.packGrams,
+      });
+      if (!existingKeys.has(key)) {
+        existingKeys.add(key);
+        added += 1;
+      }
+    }
+
     setDraft((current) => {
       let lines = [...current.lines];
-      for (const row of rows) {
-        if (!row.brandId || !isPackGrams(row.packGrams)) continue;
+      for (const row of ready) {
         const brand = brands.find((item) => item.id === row.brandId);
         if (!brand) continue;
         const flavor = flavors.find(
@@ -449,6 +478,13 @@ export function SupplyForm({
         note: current.note.trim() || (document ? `Бланк ${document}`.slice(0, 300) : current.note),
       };
     });
+    setSheet(null);
+    setImportNote(
+      added > 0
+        ? `В черновике ${added} ${added === 1 ? "позиция" : added < 5 ? "позиции" : "позиций"}. Шаг 3 — «На одобрение».`
+        : "Строки обновлены в черновике. Шаг 3 — «На одобрение».",
+    );
+    requestAnimationFrame(() => draftRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
   }
 
   async function submit() {
@@ -498,15 +534,38 @@ export function SupplyForm({
       a.brandName.localeCompare(b.brandName, "ru") || a.flavorName.localeCompare(b.flavorName, "ru"),
   );
 
+  if (sheet) {
+    return (
+      <div className="space-y-4">
+        <InvoiceReview
+          supplier={sheet.supplier}
+          document={sheet.document}
+          rows={sheet.rows}
+          brands={brands}
+          flavors={flavors}
+          canCreateBrand={canCreateBrand}
+          onDismiss={() => setSheet(null)}
+          onAccept={acceptSheet}
+          onBrandCreated={(brand) =>
+            setExtraBrands((current) =>
+              current.some((item) => item.id === brand.id) ? current : [...current, brand],
+            )
+          }
+        />
+        <ErrorText>{error}</ErrorText>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
-      <section className="rounded-2xl border border-white/10 bg-[#121110]/85 p-3 md:p-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="text-[11px] tracking-[0.2em] text-[var(--aura-muted)] uppercase">Бланк</h2>
+      <section className="rounded-2xl border border-[var(--aura-amber)]/25 bg-[#121110]/85 p-3 md:p-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <h2 className="text-[11px] tracking-[0.2em] text-[#f0a65a] uppercase">Шаг 1 · Файл или фото</h2>
             <p className="mt-1 text-sm text-[var(--aura-muted)]">
-              PDF, фото (JPG/PNG/HEIC), CSV или Excel — до 3 стр. Сначала проверка строк, потом
-              отправка администратору. Если файл капризный — вставьте текст бланка.
+              Читаем прямо в браузере: Excel (.xlsx/.xls), CSV, PDF и фото. После разбора откроется
+              проверка строк — только потом черновик и «На одобрение».
             </p>
           </div>
           <input
@@ -517,6 +576,7 @@ export function SupplyForm({
             className="sr-only"
             onChange={(e) => {
               const file = e.target.files?.[0];
+              e.target.value = "";
               if (file) void readSheet([file]);
             }}
           />
@@ -528,10 +588,11 @@ export function SupplyForm({
             className="sr-only"
             onChange={(e) => {
               const files = e.target.files ? [...e.target.files] : [];
+              e.target.value = "";
               if (files.length) void readSheet(files);
             }}
           />
-          <div className="grid grid-cols-2 gap-2 sm:w-auto sm:grid-cols-3">
+          <div className="grid shrink-0 grid-cols-2 gap-2 sm:w-auto sm:grid-cols-3">
             <SecondaryButton
               type="button"
               disabled={reading !== null}
@@ -545,7 +606,7 @@ export function SupplyForm({
               type="button"
               disabled={reading !== null}
               onClick={() => fileRef.current?.click()}
-              aria-label="Выбрать файл бланка поставки"
+              aria-label="Выбрать Excel, CSV, PDF или фото"
             >
               <FileUp className="size-4" aria-hidden />
               {reading ? "…" : "Файл"}
@@ -562,12 +623,19 @@ export function SupplyForm({
           </div>
         </div>
         {reading ? (
-          <p className="mt-3 text-sm text-[#f0a65a]">{readStatus || "Читаю бланк…"}</p>
+          <p className="mt-3 text-sm text-[#f0a65a]" role="status">
+            {readStatus || "Читаю бланк…"}
+          </p>
+        ) : null}
+        {importNote && !reading ? (
+          <p className="mt-3 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-200">
+            {importNote}
+          </p>
         ) : null}
         {pasteOpen ? (
           <div className="mt-3 space-y-2 rounded-xl border border-white/10 bg-black/25 p-3">
             <p className="text-xs text-[var(--aura-muted)]">
-              Вставьте строки с бланка (аромат, граммы, пачки, цена) или CSV.
+              Если файл не открылся — вставьте строки с бланка (аромат, граммы, пачки, цена) или CSV.
             </p>
             <textarea
               value={pasteText}
@@ -577,7 +645,11 @@ export function SupplyForm({
               placeholder={"Darkside Cosmo 100 г 2 шт 2400\nMustHave Pineapple 125 г 3 шт 3600"}
             />
             <div className="flex flex-wrap gap-2">
-              <PrimaryButton type="button" disabled={reading !== null || pasteText.trim().length < 8} onClick={() => void readPasted()}>
+              <PrimaryButton
+                type="button"
+                disabled={reading !== null || pasteText.trim().length < 8}
+                onClick={() => void readPasted()}
+              >
                 Разобрать текст
               </PrimaryButton>
               <SecondaryButton type="button" onClick={() => setPasteOpen(false)}>
@@ -588,26 +660,144 @@ export function SupplyForm({
         ) : null}
       </section>
 
-      {sheet ? (
-        <InvoiceReview
-          supplier={sheet.supplier}
-          document={sheet.document}
-          rows={sheet.rows}
-          brands={brands}
-          flavors={flavors}
-          canCreateBrand={canCreateBrand}
-          onDismiss={() => setSheet(null)}
-          onAccept={acceptSheet}
-          onBrandCreated={(brand) =>
-            setExtraBrands((current) => (current.some((item) => item.id === brand.id) ? current : [...current, brand]))
-          }
-        />
-      ) : null}
+      <section
+        ref={draftRef}
+        className="overflow-hidden rounded-2xl border border-white/10 bg-[#121110]/85"
+      >
+        <div className="flex items-center justify-between gap-3 border-b border-white/8 px-4 py-3">
+          <h2 className="font-semibold">
+            Шаг 3 · Черновик{" "}
+            <span className="text-sm font-normal text-[var(--aura-muted)]">
+              {positions(draft.lines.length)} · {formatGrams(totalGrams)}
+            </span>
+          </h2>
+          {draft.lines.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => setClearOpen(true)}
+              className="h-10 shrink-0 rounded-lg px-2 text-xs text-[var(--aura-muted)] transition hover:text-red-300"
+            >
+              Очистить
+            </button>
+          ) : null}
+        </div>
+        {sortedLines.length === 0 ? (
+          <p className="px-4 py-8 text-center text-sm text-[var(--aura-muted)]">
+            Пока пусто. Загрузите бланк выше — после проверки строки появятся здесь. Или добавьте
+            позицию вручную ниже.
+          </p>
+        ) : (
+          <ul>
+            {sortedLines.map((line, i) => {
+              const invalid = !(line.grams > 0 && line.grams <= MAX_GRAMS);
+              return (
+                <li
+                  key={line.key}
+                  className={`flex items-center gap-2 px-4 py-2.5 ${i > 0 ? "border-t border-white/6" : ""}`}
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[11px] tracking-[0.08em] text-[var(--aura-muted)] uppercase">
+                      {line.brandName}
+                      {line.lineName ? ` · ${line.lineName}` : ""}
+                    </span>
+                    <span className="flex flex-wrap items-center gap-x-1.5 text-sm font-medium break-words">
+                      {line.flavorName}
+                      <span className="text-xs font-normal text-[var(--aura-muted)] tabular-nums">
+                        {line.packGrams} г · {formatPrice(line.priceKopecks)} ·{" "}
+                        {formatPerGram(line.priceKopecks, line.packGrams)}
+                      </span>
+                      {line.flavorId ? null : (
+                        <span className="rounded bg-sky-500/15 px-1.5 text-[10px] font-medium text-sky-300 uppercase">
+                          новый
+                        </span>
+                      )}
+                    </span>
+                  </span>
+                  <label className="relative w-24 shrink-0">
+                    <span className="sr-only">Граммы: {line.flavorName}</span>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      max={MAX_GRAMS}
+                      value={line.packs > 0 ? line.packs : ""}
+                      onChange={(e) => updateLine(line.key, e.target.value)}
+                      className={`h-10 w-full rounded-lg border bg-black/40 pr-6 pl-2 text-right text-base font-semibold tabular-nums outline-none focus:border-[var(--aura-amber)] md:h-9 md:text-sm ${
+                        invalid ? "border-red-400/60" : "border-white/12"
+                      }`}
+                    />
+                    <span className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-xs text-[var(--aura-muted)]">
+                      пач.
+                    </span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => removeLine(line.key)}
+                    className="flex size-10 shrink-0 items-center justify-center rounded-lg text-[var(--aura-muted)] transition hover:bg-red-500/10 hover:text-red-300 md:size-9"
+                    aria-label={`Убрать: ${line.flavorName}`}
+                  >
+                    <X className="size-4" aria-hidden />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
 
-      <section className="space-y-4 rounded-2xl border border-white/10 bg-[#121110]/85 p-3 md:p-4">
-        <h2 className="px-1 text-[11px] tracking-[0.2em] text-[var(--aura-muted)] uppercase">
-          Добавить позицию
-        </h2>
+      <section className="grid gap-3 rounded-2xl border border-white/10 bg-[#121110]/85 p-3 md:grid-cols-2 md:p-4">
+        <Field label="Поставщик (необязательно)">
+          <input
+            value={draft.supplier}
+            onChange={(e) => setDraft((d) => ({ ...d, supplier: e.target.value }))}
+            maxLength={80}
+            placeholder="Например: Табак-Опт"
+            className={inputClass}
+          />
+        </Field>
+        <Field label="Комментарий (необязательно)">
+          <input
+            value={draft.note}
+            onChange={(e) => setDraft((d) => ({ ...d, note: e.target.value }))}
+            maxLength={300}
+            placeholder="Например: накладная № 128"
+            className={inputClass}
+          />
+        </Field>
+      </section>
+
+      <ErrorText>{error}</ErrorText>
+
+      <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 md:bottom-4">
+        <div className="flex items-center gap-3 rounded-2xl border border-white/12 bg-[#171411]/95 p-2.5 pl-4 shadow-[0_10px_40px_rgba(0,0,0,0.6)] backdrop-blur-md">
+          <span className="min-w-0 flex-1">
+            <span className="block text-[11px] text-[var(--aura-muted)]">
+              {positions(draft.lines.length)} · на одобрение админу
+            </span>
+            <span className="block truncate font-semibold tabular-nums">+{formatGrams(totalGrams)}</span>
+          </span>
+          <PrimaryButton
+            type="button"
+            disabled={draft.lines.length === 0 || invalidLines.length > 0 || busy}
+            onClick={() => setConfirmOpen(true)}
+            className="h-12 shrink-0 px-5 text-base md:h-11"
+          >
+            <PackageCheck className="size-5" aria-hidden />
+            На одобрение
+          </PrimaryButton>
+        </div>
+      </div>
+
+      <details
+        className="rounded-2xl border border-white/10 bg-[#121110]/85 p-3 open:pb-4 md:p-4"
+        open={manualOpen}
+        onToggle={(e) => setManualOpen((e.target as HTMLDetailsElement).open)}
+      >
+        <summary className="cursor-pointer list-none text-sm text-[var(--aura-muted)] outline-none [&::-webkit-details-marker]:hidden">
+          <span className="font-medium text-[var(--aura-white)]">Добавить вручную</span>
+          <span className="mt-0.5 block text-xs">Если бланка нет — одна позиция с полки или новая</span>
+        </summary>
+        <div className="mt-4 space-y-4">
 
         {!picked && !brand ? (
           <ExistingPicker
@@ -867,132 +1057,8 @@ export function SupplyForm({
             </div>
           </form>
         ) : null}
-      </section>
-
-      <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#121110]/85">
-        <div className="flex items-center justify-between gap-3 border-b border-white/8 px-4 py-3">
-          <h2 className="font-semibold">
-            В поставке{" "}
-            <span className="text-sm font-normal text-[var(--aura-muted)]">
-              {positions(draft.lines.length)} · {formatGrams(totalGrams)}
-            </span>
-          </h2>
-          {draft.lines.length > 0 ? (
-            <button
-              type="button"
-              onClick={() => setClearOpen(true)}
-              className="h-10 shrink-0 rounded-lg px-2 text-xs text-[var(--aura-muted)] transition hover:text-red-300"
-            >
-              Очистить
-            </button>
-          ) : null}
         </div>
-        {sortedLines.length === 0 ? (
-          <p className="px-4 py-8 text-center text-sm text-[var(--aura-muted)]">
-            Список пуст — добавьте первую позицию выше.
-          </p>
-        ) : (
-          <ul>
-            {sortedLines.map((line, i) => {
-              const invalid = !(line.grams > 0 && line.grams <= MAX_GRAMS);
-              return (
-                <li
-                  key={line.key}
-                  className={`flex items-center gap-2 px-4 py-2.5 ${i > 0 ? "border-t border-white/6" : ""}`}
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[11px] tracking-[0.08em] text-[var(--aura-muted)] uppercase">
-                      {line.brandName}
-                      {line.lineName ? ` · ${line.lineName}` : ""}
-                    </span>
-                    <span className="flex flex-wrap items-center gap-x-1.5 text-sm font-medium break-words">
-                      {line.flavorName}
-                      <span className="text-xs font-normal text-[var(--aura-muted)] tabular-nums">
-                        {line.packGrams} г · {formatPrice(line.priceKopecks)} · {formatPerGram(line.priceKopecks, line.packGrams)}
-                      </span>
-                      {line.flavorId ? null : (
-                        <span className="rounded bg-sky-500/15 px-1.5 text-[10px] font-medium text-sky-300 uppercase">
-                          новый
-                        </span>
-                      )}
-                    </span>
-                  </span>
-                  <label className="relative w-24 shrink-0">
-                    <span className="sr-only">Граммы: {line.flavorName}</span>
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      min={1}
-                      max={MAX_GRAMS}
-                      value={line.packs > 0 ? line.packs : ""}
-                      onChange={(e) => updateLine(line.key, e.target.value)}
-                      className={`h-10 w-full rounded-lg border bg-black/40 pr-6 pl-2 text-right text-base font-semibold tabular-nums outline-none focus:border-[var(--aura-amber)] md:h-9 md:text-sm ${
-                        invalid ? "border-red-400/60" : "border-white/12"
-                      }`}
-                    />
-                    <span className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-xs text-[var(--aura-muted)]">
-                      пач.
-                    </span>
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => removeLine(line.key)}
-                    className="flex size-10 shrink-0 items-center justify-center rounded-lg text-[var(--aura-muted)] transition hover:bg-red-500/10 hover:text-red-300 md:size-9"
-                    aria-label={`Убрать: ${line.flavorName}`}
-                  >
-                    <X className="size-4" aria-hidden />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-
-      <section className="grid gap-3 rounded-2xl border border-white/10 bg-[#121110]/85 p-3 md:grid-cols-2 md:p-4">
-        <Field label="Поставщик (необязательно)">
-          <input
-            value={draft.supplier}
-            onChange={(e) => setDraft((d) => ({ ...d, supplier: e.target.value }))}
-            maxLength={80}
-            placeholder="Например: Табак-Опт"
-            className={inputClass}
-          />
-        </Field>
-        <Field label="Комментарий (необязательно)">
-          <input
-            value={draft.note}
-            onChange={(e) => setDraft((d) => ({ ...d, note: e.target.value }))}
-            maxLength={300}
-            placeholder="Например: накладная № 128"
-            className={inputClass}
-          />
-        </Field>
-      </section>
-
-      <ErrorText>{error}</ErrorText>
-
-      <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 md:bottom-4">
-        <div className="flex items-center gap-3 rounded-2xl border border-white/12 bg-[#171411]/95 p-2.5 pl-4 shadow-[0_10px_40px_rgba(0,0,0,0.6)] backdrop-blur-md">
-          <span className="min-w-0 flex-1">
-            <span className="block text-[11px] text-[var(--aura-muted)]">
-              {positions(draft.lines.length)}
-            </span>
-            <span className="block truncate font-semibold tabular-nums">
-              +{formatGrams(totalGrams)}
-            </span>
-          </span>
-          <PrimaryButton
-            type="button"
-            disabled={draft.lines.length === 0 || invalidLines.length > 0 || busy}
-            onClick={() => setConfirmOpen(true)}
-            className="h-12 shrink-0 px-5 text-base md:h-11"
-          >
-            <PackageCheck className="size-5" aria-hidden />
-            На одобрение
-          </PrimaryButton>
-        </div>
-      </div>
+      </details>
 
       {confirmOpen ? (
         <AuraDialog

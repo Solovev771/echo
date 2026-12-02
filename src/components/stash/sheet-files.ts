@@ -110,7 +110,7 @@ async function imageToJpeg(file: File): Promise<string> {
 
 async function pdfToJpegs(file: File): Promise<string[]> {
   const pdfjs = await import("pdfjs-dist");
-  pdfjs.GlobalWorkerOptions.workerSrc = "/stash/pdf.worker.min.mjs";
+  pdfjs.GlobalWorkerOptions.workerSrc = "/ocr/pdf.worker.min.mjs";
   const data = new Uint8Array(await file.arrayBuffer());
   const doc = await pdfjs.getDocument({ data }).promise;
   const pages = Math.min(doc.numPages, MAX_IMAGES);

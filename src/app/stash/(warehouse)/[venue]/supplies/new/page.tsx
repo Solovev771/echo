@@ -1,4 +1,5 @@
 import { ArrowLeft } from "lucide-react";
+import { HardNavLink } from "@/components/stash/hard-nav-link";
 import { SupplyForm } from "@/components/stash/supply-form";
 import { requireVenueAccess } from "@/stash/access";
 import { raw } from "@/stash/db";
@@ -34,19 +35,26 @@ export default async function NewSupplyPage({
   return (
     <div className="max-w-3xl space-y-5 md:space-y-6">
       <header>
-        <a
+        <HardNavLink
           href={`/stash/${slug}/supplies`}
           className="-ml-2 mb-2 flex h-9 w-fit items-center gap-1.5 rounded-lg px-2 text-sm text-[var(--aura-muted)] transition hover:text-[var(--aura-white)]"
         >
           <ArrowLeft className="size-4" aria-hidden />
           Поставки
-        </a>
+        </HardNavLink>
         <p className="text-[11px] tracking-[0.28em] text-[#f0a65a] uppercase">{venue.name}</p>
         <h1 className="mt-1 text-2xl font-semibold md:text-3xl">Новая поставка</h1>
         <p className="mt-1 text-sm text-[var(--aura-muted)]">
-          Файл (PDF/фото/CSV/Excel), текст бланка или ручной сбор. Сначала отправка на
-          одобрение — на полку позиции попадут после кнопки администратора.
+          Три шага: загрузить бланк → проверить строки → отправить на одобрение. На полку
+          попадёт после кнопки администратора.
         </p>
+        <ol className="mt-3 flex flex-wrap gap-2 text-[11px] tracking-[0.06em] text-[var(--aura-muted)] uppercase">
+          <li className="rounded-full border border-[var(--aura-amber)]/35 bg-[var(--aura-amber)]/10 px-2.5 py-1 text-[#f0a65a]">
+            1 · Файл
+          </li>
+          <li className="rounded-full border border-white/12 bg-white/5 px-2.5 py-1">2 · Проверка</li>
+          <li className="rounded-full border border-white/12 bg-white/5 px-2.5 py-1">3 · На одобрение</li>
+        </ol>
       </header>
 
       <SupplyForm

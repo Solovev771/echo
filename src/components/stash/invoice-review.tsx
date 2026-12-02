@@ -148,10 +148,10 @@ export function InvoiceReview({
     <section className="space-y-3 rounded-2xl border border-[var(--aura-amber)]/40 bg-[#121110]/85 p-3 md:p-4">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="font-semibold">Проверка бланка</h2>
+          <h2 className="font-semibold">Шаг 2 · Проверка</h2>
           <p className="mt-1 text-sm text-[var(--aura-muted)]">
-            На склад ещё ничего не записано. Сверьте линейку, граммы, число пачек и цену одной
-            пачки. Рубль за грамм считается из этой цены. На склад строки попадут после одобрения администратора.
+            Сверьте бренд, граммы, пачки и цену пачки. Пока ничего не пишется на склад — сначала
+            черновик, потом «На одобрение».
           </p>
           <p className="mt-2 text-sm tabular-nums">
             {included.length} строк · {packTotal} пачек · {formatPrice(moneyKopecks)}
@@ -297,11 +297,11 @@ export function InvoiceReview({
       <ErrorText>{error}</ErrorText>
       <div className="grid grid-cols-2 gap-2">
         <SecondaryButton type="button" onClick={onDismiss}>
-          Не сейчас
+          Отменить файл
         </SecondaryButton>
         <PrimaryButton type="button" onClick={accept} disabled={readyCount === 0}>
           <Check className="size-4" aria-hidden />
-          В список · {readyCount}
+          В черновик · {readyCount}
         </PrimaryButton>
       </div>
     </section>
