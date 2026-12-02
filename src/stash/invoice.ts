@@ -263,33 +263,63 @@ function pieceCount(text: string, amounts: number[], qtyHint: number | null): nu
   return 1;
 }
 
+/** Typical per-pack tobacco price window (rubles). Document «Итого» is far above this. */
+const PACK_PRICE_MIN = 150;
+const PACK_PRICE_MAX = 12_000;
+
+function isPackPrice(rubles: number) {
+  return rubles >= PACK_PRICE_MIN && rubles <= PACK_PRICE_MAX;
+}
+
 /** Price of one pack, in kopecks. 1C lines often are: цена · НДС · сумма. */
 function unitKopecks(amounts: number[], packs: number, text = ""): number {
   if (amounts.length === 0) return 0;
+  const packPrices = amounts.filter(isPackPrice);
   const first = amounts[0];
   const last = amounts[amounts.length - 1];
-  const hasVat = /\d+\s*%|\bндс\b/i.test(text);
-  if (packs > 0 && closeTo(first * packs, last)) {
+  const hasVat = /\d+\s*%|(?:^|[^а-яёa-z0-9])ндс(?=\s|$|[^а-яёa-z0-9])/i.test(text);
+
+  // Prefer a pack-scale amount that × packs ≈ line sum (ignore document totals glued on).
+  if (packs > 0 && packPrices.length) {
+    for (const candidate of packPrices) {
+      if (closeTo(candidate * packs, last)) return Math.round(candidate * 100);
+    }
+    for (const candidate of packPrices) {
+      for (const other of amounts) {
+        if (other > candidate && closeTo(candidate * packs, other)) {
+          return Math.round(candidate * 100);
+        }
+      }
+    }
+  }
+
+  if (packs > 0 && isPackPrice(first) && closeTo(first * packs, last)) {
     return Math.round(first * 100);
   }
   if (hasVat && amounts.length >= 2 && packs > 0) {
     // Drop VAT amount(s): keep unit price as the one that × packs ≈ line sum.
     for (const candidate of amounts.slice(0, -1)) {
-      if (closeTo(candidate * packs, last)) return Math.round(candidate * 100);
+      if (isPackPrice(candidate) && closeTo(candidate * packs, last)) {
+        return Math.round(candidate * 100);
+      }
     }
   }
   // Some PDF extracts only the line sum (5 × 1490 → 7450) without the unit price.
   // Only when qty is high — low qty with one amount is usually the unit price (2 × 4258).
   if (amounts.length === 1 && packs >= 5) {
     const unit = amounts[0] / packs;
-    if (Math.abs(unit * packs - amounts[0]) < 0.02 && unit >= 150 && unit <= 8000) {
+    if (Math.abs(unit * packs - amounts[0]) < 0.02 && isPackPrice(unit)) {
       return Math.round(unit * 100);
     }
   }
+  // Document total (48050) after «Итого» must not become the pack price.
+  if (packPrices.length) return Math.round(packPrices[0] * 100);
+  if (!isPackPrice(first) && !isPackPrice(last)) return 0;
+
   const paid = packs > 0 ? last / packs : last;
-  const usePaid = paid > first * 1.05 && paid < first * 1.4;
+  const usePaid = isPackPrice(paid) && paid > first * 1.05 && paid < first * 1.4;
   const rubles = usePaid ? paid : first;
-  return Math.round(rubles * 100);
+  return isPackPrice(rubles) ? Math.round(rubles * 100) : 0;
 }
 
 function stripMoneyNoise(text: string): string {
@@ -304,29 +334,32 @@ function stripMoneyNoise(text: string): string {
       return n >= 150 && n <= 200_000 ? " " : raw;
     })
     .replace(/(?:^|\s)\d{1,3}(?=\s|$)/g, " ")
-    .replace(/\b(?:табак|кальянн\w*|смесь)(?:\s+для\s+кальяна)?\b/gi, " ")
+    .replace(/(?:^|[^а-яёa-z0-9])(?:табак|кальянн\w*|смесь)(?:\s+для\s+кальяна)?(?=\s|$|[^а-яёa-z0-9])/gi, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
 
 function parseBlock(block: string, brands: KnownBrand[]): ParsedRow | null {
-  const grams = packSizeOrDefault(block);
-  const money = scanMoney(block);
+  const cleaned = stripInvoiceFooter(block);
+  if (!cleaned || looksLikeFooter(cleaned)) return null;
+  const grams = packSizeOrDefault(cleaned);
+  const money = scanMoney(cleaned);
   const amounts = money.amounts;
   if (!grams || amounts.length === 0) return null;
-  const packs = pieceCount(block, amounts, money.qtyHint);
-  const priceKopecks = unitKopecks(amounts, packs, block);
+  const packs = pieceCount(cleaned, amounts, money.qtyHint);
+  const priceKopecks = unitKopecks(amounts, packs, cleaned);
   if (priceKopecks <= 0) return null;
-  const split = splitTitle(stripMoneyNoise(block));
+  const split = splitTitle(stripMoneyNoise(cleaned));
   if (!split.brandName || !split.flavorName) return null;
-  // Reject garbage prices pulled from document numbers / bank crumbs.
-  if (priceKopecks < 50_00 || priceKopecks > 50_000_00) return null;
+  if (looksLikeFooter(split.flavorName)) return null;
+  // Reject garbage / document-total prices (pack tobacco is well under 15k₽).
+  if (priceKopecks < 50_00 || priceKopecks > PACK_PRICE_MAX * 100) return null;
   const known = matchWarehouseBrand(split.brandName, brands);
   return {
     brandName: known?.name ?? split.brandName,
     brandId: known?.id ?? null,
     lineName: split.lineName.slice(0, 40),
-    flavorName: split.flavorName,
+    flavorName: split.flavorName.slice(0, 80),
     packGrams: grams,
     packs,
     priceKopecks,
@@ -341,16 +374,43 @@ function isTableHeader(line: string) {
   );
 }
 
+/**
+ * JS `\b` is ASCII-only — it never fires after Cyrillic, so footers like
+ * «Итого» / «Общий вес» were glued into the last aroma. Use a Cyrillic-safe edge.
+ */
+const CYR_EDGE = "(?=\\s|$|[^а-яёa-z0-9])";
+
+/** Invoice footer / totals — not a product aroma and not a pack price. */
+function looksLikeFooter(text: string) {
+  return new RegExp(
+    `(?:^|\\s)(?:итого(?:\\s+с\\s+ндс)?|всего\\s+наименован|всего\\s+к\\s+оплат|в\\s*т\\.?\\s*ч\\.?\\s*ндс|общий\\s+вес|руководитель|бухгалтер|менеджер|генеральн)${CYR_EDGE}`,
+    "i",
+  ).test(text.trim());
+}
+
 function isTableEnd(line: string) {
-  return /^(итого|всего\s+наименован|всего\s+к\s+оплат|в\s*т\.?\s*ч\.?\s*ндс|общий\s+вес|руководитель|бухгалтер|менеджер|генеральн)\b/i.test(
-    line.trim(),
-  );
+  return new RegExp(
+    `^(итого|всего\\s+наименован|всего\\s+к\\s+оплат|в\\s*т\\.?\\s*ч\\.?\\s*ндс|общий\\s+вес|руководитель|бухгалтер|менеджер|генеральн)${CYR_EDGE}`,
+    "i",
+  ).test(line.trim());
+}
+
+/** Cut «Общий вес / Итого / …» that PDF normalize glued onto the last product. */
+function stripInvoiceFooter(text: string): string {
+  return text
+    .replace(new RegExp(`\\s+общий\\s+вес${CYR_EDGE}[\\s\\S]*$`, "i"), "")
+    .replace(new RegExp(`\\s+итого(?:\\s+с\\s+ндс)?${CYR_EDGE}[\\s\\S]*$`, "i"), "")
+    .replace(new RegExp(`\\s+всего\\s+(?:наименован|к\\s+оплат)${CYR_EDGE}[\\s\\S]*$`, "i"), "")
+    .replace(new RegExp(`\\s+в\\s*т\\.?\\s*ч\\.?\\s*ндс${CYR_EDGE}[\\s\\S]*$`, "i"), "")
+    .trim();
 }
 
 function isProductStart(line: string) {
   if (isTableHeader(line) || isTableEnd(line)) return false;
-  if (/^(?:табак|кальянн|смесь)\b/i.test(line)) return Boolean(findBrand(line));
-  if (/^\d{1,3}[.)]?\s+(?:табак|кальянн|смесь)\b/i.test(line)) return Boolean(findBrand(line));
+  if (/^(?:табак|кальянн|смесь)(?=\s|$|[^а-яёa-z0-9])/i.test(line)) return Boolean(findBrand(line));
+  if (/^\d{1,3}[.)]?\s+(?:табак|кальянн|смесь)(?=\s|$|[^а-яёa-z0-9])/i.test(line)) {
+    return Boolean(findBrand(line));
+  }
   if (/^\d{1,3}[.)]?\s+/.test(line) && findBrand(line) && packSize(line)) return true;
   return false;
 }
@@ -365,12 +425,17 @@ function lineComplete(block: string) {
 
 /** Repair PDF line-breaks inside parentheses and after hyphens. */
 function normalizeInvoiceText(text: string): string {
-  return text
+  const base = text
     .replace(/\r/g, "")
     .replace(/-\n(?=\S)/g, "")
     .replace(/\(\s*\n\s*/g, "(")
-    .replace(/\n\s*\)/g, ")")
-    .replace(/\n(?=[a-zа-яё])/gi, " ");
+    .replace(/\n\s*\)/g, ")");
+  // Join wrapped product lines, but never glue «Общий вес / Итого» onto the aroma.
+  return base.replace(/\n(?=[a-zа-яё])/gi, (match, offset, full) => {
+    const nextLine = (full.slice(offset + 1).split(/\n/, 1)[0] || "").trim();
+    if (isTableEnd(nextLine) || looksLikeFooter(nextLine)) return "\n";
+    return " ";
+  });
 }
 
 function blocksFromText(text: string): string[] {

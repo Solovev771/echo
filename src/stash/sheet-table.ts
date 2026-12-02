@@ -157,12 +157,28 @@ export function parseSheetTable(text: string, brands: KnownBrand[]): ParsedSheet
       const nameRaw =
         cols.name != null ? cells[cols.name] || "" : brandRaw ? "" : cells[0] || "";
       const title = [brandRaw, lineRaw, nameRaw].filter(Boolean).join(" ");
-      if (!title || /^(итого|всего|сумма|ндс)\b/i.test(title.trim())) continue;
+      // Skip footer / totals rows (and names that already absorbed «Общий вес · Итого»).
+      // Avoid JS `\b` — it does not work after Cyrillic letters.
+      if (
+        !title ||
+        /^(итого|всего|сумма|ндс)(?=\s|$|[^а-яёa-z0-9])/i.test(title.trim()) ||
+        /(?:^|\s)(?:итого(?:\s+с\s+ндс)?|общий\s+вес|всего\s+наименован|в\s*т\.?\s*ч\.?\s*ндс)(?=\s|$|[^а-яёa-z0-9])/i.test(
+          title,
+        )
+      ) {
+        continue;
+      }
 
       const gramsCol = cols.grams != null ? parseIntSafe(cells[cols.grams] || "") : null;
       const packsCol = cols.packs != null ? parseIntSafe(cells[cols.packs] || "") : null;
-      const priceCol = cols.price != null ? parseRub(cells[cols.price] || "") : null;
+      let priceCol = cols.price != null ? parseRub(cells[cols.price] || "") : null;
       const sumCol = cols.sum != null ? parseRub(cells[cols.sum] || "") : null;
+      // Document «Итого» in the price column is not a pack price.
+      if (priceCol != null && priceCol > 12_000) priceCol = null;
+      if (sumCol != null && packsCol && packsCol >= 1 && sumCol / packsCol > 12_000) {
+        // Line total also looks like a document total — drop the row.
+        continue;
+      }
       if (cols.supplier != null && !supplier) supplier = (cells[cols.supplier] || "").slice(0, 80);
       if (cols.document != null && !document) {
         const doc = (cells[cols.document] || "").trim();
@@ -183,7 +199,7 @@ export function parseSheetTable(text: string, brands: KnownBrand[]): ParsedSheet
       }
       if (!packs) packs = 1;
 
-      if (!packGrams || !priceRub || priceRub <= 0) {
+      if (!packGrams || !priceRub || priceRub <= 0 || priceRub > 12_000) {
         const fallback = parseSupplyText(line.replaceAll(delim, " "), brands);
         for (const row of fallback.rows) rows.push(row);
         continue;
@@ -193,8 +209,17 @@ export function parseSheetTable(text: string, brands: KnownBrand[]): ParsedSheet
       const known =
         matchBrand(brandRaw, brands) || matchBrand(split.brandName, brands) || null;
       const brandName = known?.name || split.brandName || brandRaw.trim();
-      const flavorName = (split.flavorName || nameRaw || title).trim().slice(0, 80);
-      if (!brandName || !flavorName) {
+      let flavorName = (split.flavorName || nameRaw || title).trim().slice(0, 80);
+      flavorName = flavorName
+        .replace(/\s+общий\s+вес(?=\s|$|[^а-яёa-z0-9])[\s\S]*$/i, "")
+        .replace(/\s+итого(?=\s|$|[^а-яёa-z0-9])[\s\S]*$/i, "")
+        .trim()
+        .slice(0, 80);
+      if (
+        !brandName ||
+        !flavorName ||
+        /(?:итого|общий\s+вес|всего\s+наименован)(?=\s|$|[^а-яёa-z0-9])/i.test(flavorName)
+      ) {
         const fallback = parseSupplyText(line.replaceAll(delim, " "), brands);
         for (const row of fallback.rows) rows.push(row);
         continue;
