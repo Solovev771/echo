@@ -17,7 +17,11 @@ const InvoiceReview = dynamic(
   () => import("@/components/stash/invoice-review").then((m) => m.InvoiceReview),
   { ssr: false },
 );
-import { readSupplyFiles, readSupplyPaste } from "@/components/stash/sheet-read-client";
+import {
+  readSupplyFiles,
+  readSupplyPaste,
+  SUPPLY_PARSE_VERSION,
+} from "@/components/stash/sheet-read-client";
 import { positions } from "@/stash/format";
 import type { ParsedRow } from "@/stash/invoice";
 import {
@@ -566,6 +570,9 @@ export function SupplyForm({
             <p className="mt-1 text-sm text-[var(--aura-muted)]">
               Читаем прямо в браузере: Excel (.xlsx/.xls), CSV, PDF и фото. После разбора откроется
               проверка строк — только потом черновик и «На одобрение».
+              <span className="ml-1 text-[10px] tracking-normal text-white/35" data-parse={SUPPLY_PARSE_VERSION}>
+                {SUPPLY_PARSE_VERSION}
+              </span>
             </p>
           </div>
           <input

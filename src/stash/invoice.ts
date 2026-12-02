@@ -184,13 +184,29 @@ function scanMoney(text: string): MoneyScan {
   return { amounts, qtyHint };
 }
 
+/** Default фасовка for tobacco invoices that omit «100г» in the name. */
+export const DEFAULT_PACK_GRAMS: PackGrams = 100;
+
 export function packSize(text: string): PackGrams | 0 {
   const hits = [...text.matchAll(/(\d{2,3})\s*г(?:р|рамм\w*)?/gi)];
   for (const hit of hits) {
     const grams = Number(hit[1]);
     if (isPackGrams(grams)) return grams;
   }
+  // Bare pack size before qty/price: "SEBERO Apple 100 1 1550" (TDK / 1C style).
+  const bare = text.match(
+    /(?:^|[\s.,;])(20|25|40|50|80|100|120|125|160|200|250)(?=\s+(?:\d{1,3}\s*(?:шт)?)?(?:\s+|-)?(?:\d{1,3}(?:[ \u00a0]\d{3})+|\d+)(?:[.,]\d{2})?(?:\s|$))/i,
+  );
+  if (bare) {
+    const grams = Number(bare[1]);
+    if (isPackGrams(grams)) return grams;
+  }
   return 0;
+}
+
+/** Grams from the line, or 100г when the brand line has a price but no фасовка. */
+export function packSizeOrDefault(text: string): PackGrams | 0 {
+  return packSize(text) || (findBrand(text) && hasMoney(text) ? DEFAULT_PACK_GRAMS : 0);
 }
 
 /** Whole-ruble prices from Excel/OCR that dropped ",00". Skip grams and шт counts. */
@@ -243,17 +259,20 @@ function stripMoneyNoise(text: string): string {
   return text
     .replace(/(\d{1,3}(?:[ \u00a0]\d{3})+|\d+)[.,]\d{2}/g, " ")
     .replace(/\d{1,3}\s*шт/gi, " ")
+    .replace(/\d{2,3}\s*г(?:р|рамм\w*)?/gi, " ")
+    .replace(/(?<![.,\d])(20|25|40|50|80|100|120|125|160|200|250)(?![.,\d])/g, " ")
     .replace(/(?<![.,\d])(\d{3,6})(?![.,\d])/g, (raw) => {
       const n = Number(raw);
       return n >= 150 && n <= 200_000 ? " " : raw;
     })
+    .replace(/(?:^|\s)\d{1,3}(?=\s|$)/g, " ")
     .replace(/\bтабак(?:\s+кальянн\w*)?\b/gi, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
 
 function parseBlock(block: string, brands: KnownBrand[]): ParsedRow | null {
-  const grams = packSize(block);
+  const grams = packSizeOrDefault(block);
   const money = scanMoney(block);
   const amounts = money.amounts;
   if (!grams || amounts.length === 0) return null;
@@ -275,7 +294,7 @@ function parseBlock(block: string, brands: KnownBrand[]): ParsedRow | null {
 }
 
 function isProductLine(line: string) {
-  return Boolean(packSize(line) && hasMoney(line) && findBrand(line));
+  return Boolean(findBrand(line) && hasMoney(line));
 }
 
 function blocksFromText(text: string): string[] {
@@ -306,7 +325,7 @@ function blocksFromText(text: string): string[] {
 /** Invoice № — never a bank settlement account after р/с. */
 export function extractDocumentId(text: string): string {
   const labeled = text.match(
-    /(?:сч[её]т\s*на\s*оплату|накладн\w*|invoice|бланк)\s*(?:№|номер|n[oо])?\s*[.:]?\s*([A-ZА-Я0-9][A-ZА-Я0-9/-]{1,39})/i,
+    /(?:сч[её]т(?:\s*на\s*оплату)?|накладн\w*|invoice|бланк)\s*(?:№|номер|n[oо])?\s*[.:;]?\s*([A-ZА-Я0-9][A-ZА-Я0-9/-]{1,39})/i,
   );
   if (labeled?.[1] && !isBankAccountId(labeled[1])) return labeled[1];
 

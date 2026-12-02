@@ -2,6 +2,8 @@ import {
   parseSupplyText,
   packSize,
   splitTitle,
+  extractDocumentId,
+  DEFAULT_PACK_GRAMS,
   type KnownBrand,
   type ParsedRow,
   type ParsedSheet,
@@ -65,8 +67,11 @@ type Col =
 const HEADER_MAP: Array<{ col: Col; keys: string[] }> = [
   { col: "brand", keys: ["brand", "бренд", "производитель", "марка"] },
   { col: "line", keys: ["line", "линейка", "линия", "серия"] },
-  { col: "name", keys: ["name", "flavor", "аромат", "вкус", "товар", "наименование", "номенклатура"] },
-  { col: "grams", keys: ["grams", "gram", "вес", "грамм", "фасовка", "packgrams"] },
+  {
+    col: "name",
+    keys: ["name", "flavor", "аромат", "вкус", "товар", "наименование", "номенклатура", "название"],
+  },
+  { col: "grams", keys: ["grams", "gram", "вес", "грамм", "фасовка", "packgrams", "упаковка"] },
   { col: "packs", keys: ["packs", "qty", "количество", "колво", "пачек", "пачки", "pack", "шт"] },
   { col: "price", keys: ["price", "цена", "ценапачки", "ценаед"] },
   { col: "sum", keys: ["sum", "сумма", "стоимость", "итог"] },
@@ -105,6 +110,29 @@ function matchBrand(name: string, brands: KnownBrand[]): KnownBrand | null {
   return brands.find((b) => b.name.toLowerCase().replaceAll("ё", "е") === key) ?? null;
 }
 
+function headerScore(cells: string[]): number {
+  const cols = mapHeaders(cells);
+  let score = 0;
+  if (cols.name != null || cols.brand != null) score += 2;
+  if (cols.packs != null || cols.grams != null) score += 2;
+  if (cols.price != null || cols.sum != null) score += 2;
+  if (cells.length >= 3) score += 1;
+  return score;
+}
+
+/** 1C / TDK sheets often put ООО + р/с above the real header row. */
+function findHeaderIndex(lines: string[]): { index: number; delim: "," | ";" | "\t" } | null {
+  let best: { index: number; delim: "," | ";" | "\t"; score: number } | null = null;
+  for (let i = 0; i < Math.min(lines.length, 30); i += 1) {
+    const delim = detectDelim(lines[i]);
+    const cells = splitDelimitedLine(lines[i], delim);
+    const score = headerScore(cells);
+    if (score < 4) continue;
+    if (!best || score > best.score) best = { index: i, delim, score };
+  }
+  return best ? { index: best.index, delim: best.delim } : null;
+}
+
 /**
  * Parse CSV/TSV/semicolon tables, or fall back to free-text invoice parsing.
  */
@@ -113,83 +141,93 @@ export function parseSheetTable(text: string, brands: KnownBrand[]): ParsedSheet
   if (!raw) return { supplier: "", document: "", rows: [] };
 
   const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  if (lines.length >= 2) {
-    const delim = detectDelim(lines[0]);
-    const headerCells = splitDelimitedLine(lines[0], delim);
+  const header = lines.length >= 2 ? findHeaderIndex(lines) : null;
+  if (header) {
+    const { index, delim } = header;
+    const headerCells = splitDelimitedLine(lines[index], delim);
     const cols = mapHeaders(headerCells);
-    const hasName = cols.name != null || cols.brand != null;
-    const hasQty = cols.packs != null || cols.grams != null || cols.price != null;
-    if (hasName && hasQty && headerCells.length >= 2) {
-      const rows: ParsedRow[] = [];
-      let supplier = "";
-      let document = "";
-      for (const line of lines.slice(1)) {
-        const cells = splitDelimitedLine(line, delim);
-        const brandRaw = cols.brand != null ? cells[cols.brand] || "" : "";
-        const lineRaw = cols.line != null ? cells[cols.line] || "" : "";
-        const nameRaw =
-          cols.name != null ? cells[cols.name] || "" : brandRaw ? "" : cells[0] || "";
-        const title = [brandRaw, lineRaw, nameRaw].filter(Boolean).join(" ");
-        const gramsCol =
-          cols.grams != null ? parseIntSafe(cells[cols.grams] || "") : null;
-        const packsCol =
-          cols.packs != null ? parseIntSafe(cells[cols.packs] || "") : null;
-        const priceCol =
-          cols.price != null ? parseRub(cells[cols.price] || "") : null;
-        const sumCol = cols.sum != null ? parseRub(cells[cols.sum] || "") : null;
-        if (cols.supplier != null && !supplier) supplier = (cells[cols.supplier] || "").slice(0, 80);
-        if (cols.document != null && !document) {
-          const doc = (cells[cols.document] || "").trim();
-          // Never take a bank account as the blank number.
-          if (doc && !/^\d{16,20}$/.test(doc.replace(/\D/g, ""))) document = doc.slice(0, 40);
-        }
+    const rows: ParsedRow[] = [];
+    let supplier = "";
+    let document = "";
+    for (const line of lines.slice(index + 1)) {
+      const cells = splitDelimitedLine(line, delim);
+      if (cells.every((c) => !c)) continue;
+      const brandRaw = cols.brand != null ? cells[cols.brand] || "" : "";
+      const lineRaw = cols.line != null ? cells[cols.line] || "" : "";
+      const nameRaw =
+        cols.name != null ? cells[cols.name] || "" : brandRaw ? "" : cells[0] || "";
+      const title = [brandRaw, lineRaw, nameRaw].filter(Boolean).join(" ");
+      if (!title || /^(итого|всего|сумма|ндс)\b/i.test(title.trim())) continue;
 
-        const packGrams =
-          (gramsCol && isPackGrams(gramsCol) ? gramsCol : 0) ||
-          packSize(title) ||
-          packSize(cells.join(" "));
-        let packs = packsCol && packsCol >= 1 && packsCol <= 500 ? packsCol : 0;
-        let priceRub = priceCol;
-        if ((!priceRub || priceRub <= 0) && sumCol && packs > 0) priceRub = sumCol / packs;
-        if ((!packs || packs < 1) && priceRub && sumCol && sumCol >= priceRub) {
-          const guessed = Math.round(sumCol / priceRub);
-          if (guessed >= 1 && guessed <= 500) packs = guessed;
-        }
-        if (!packs) packs = 1;
-
-        if (!title || !packGrams || !priceRub || priceRub <= 0) {
-          const fallback = parseSupplyText(line.replaceAll(delim, " "), brands);
-          for (const row of fallback.rows) rows.push(row);
-          continue;
-        }
-
-        const split = splitTitle(title);
-        const known =
-          matchBrand(brandRaw, brands) ||
-          matchBrand(split.brandName, brands) ||
-          null;
-        const brandName = known?.name || split.brandName || brandRaw.trim();
-        const flavorName = (split.flavorName || nameRaw || title).trim().slice(0, 80);
-        if (!brandName || !flavorName) {
-          const fallback = parseSupplyText(line.replaceAll(delim, " "), brands);
-          for (const row of fallback.rows) rows.push(row);
-          continue;
-        }
-        rows.push({
-          brandName,
-          brandId: known?.id ?? null,
-          lineName: (lineRaw.trim() || split.lineName).slice(0, 40),
-          flavorName,
-          packGrams,
-          packs,
-          priceKopecks: Math.round(priceRub * 100),
-        });
+      const gramsCol = cols.grams != null ? parseIntSafe(cells[cols.grams] || "") : null;
+      const packsCol = cols.packs != null ? parseIntSafe(cells[cols.packs] || "") : null;
+      const priceCol = cols.price != null ? parseRub(cells[cols.price] || "") : null;
+      const sumCol = cols.sum != null ? parseRub(cells[cols.sum] || "") : null;
+      if (cols.supplier != null && !supplier) supplier = (cells[cols.supplier] || "").slice(0, 80);
+      if (cols.document != null && !document) {
+        const doc = (cells[cols.document] || "").trim();
+        if (doc && !/^\d{16,20}$/.test(doc.replace(/\D/g, ""))) document = doc.slice(0, 40);
       }
-      if (rows.length) {
-        return { supplier, document, rows: rows.slice(0, 120) };
+
+      const packGrams =
+        (gramsCol && isPackGrams(gramsCol) ? gramsCol : 0) ||
+        packSize(title) ||
+        packSize(cells.join(" ")) ||
+        (priceCol || sumCol ? DEFAULT_PACK_GRAMS : 0);
+      let packs = packsCol && packsCol >= 1 && packsCol <= 500 ? packsCol : 0;
+      let priceRub = priceCol;
+      if ((!priceRub || priceRub <= 0) && sumCol && packs > 0) priceRub = sumCol / packs;
+      if ((!packs || packs < 1) && priceRub && sumCol && sumCol >= priceRub) {
+        const guessed = Math.round(sumCol / priceRub);
+        if (guessed >= 1 && guessed <= 500) packs = guessed;
       }
+      if (!packs) packs = 1;
+
+      if (!packGrams || !priceRub || priceRub <= 0) {
+        const fallback = parseSupplyText(line.replaceAll(delim, " "), brands);
+        for (const row of fallback.rows) rows.push(row);
+        continue;
+      }
+
+      const split = splitTitle(title);
+      const known =
+        matchBrand(brandRaw, brands) || matchBrand(split.brandName, brands) || null;
+      const brandName = known?.name || split.brandName || brandRaw.trim();
+      const flavorName = (split.flavorName || nameRaw || title).trim().slice(0, 80);
+      if (!brandName || !flavorName) {
+        const fallback = parseSupplyText(line.replaceAll(delim, " "), brands);
+        for (const row of fallback.rows) rows.push(row);
+        continue;
+      }
+      rows.push({
+        brandName,
+        brandId: known?.id ?? null,
+        lineName: (lineRaw.trim() || split.lineName).slice(0, 40),
+        flavorName,
+        packGrams,
+        packs,
+        priceKopecks: Math.round(priceRub * 100),
+      });
+    }
+    if (rows.length) {
+      return {
+        supplier,
+        document: document || extractDocumentId(raw),
+        rows: rows.slice(0, 120),
+      };
     }
   }
 
   return parseSupplyText(raw, brands);
+}
+
+/** Prefer the parse that recovered the most product rows. */
+export function pickRichestSheet(...sheets: Array<ParsedSheet | null | undefined>): ParsedSheet {
+  const empty: ParsedSheet = { supplier: "", document: "", rows: [] };
+  let best = empty;
+  for (const sheet of sheets) {
+    if (!sheet) continue;
+    if (sheet.rows.length > best.rows.length) best = sheet;
+  }
+  return best;
 }

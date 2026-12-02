@@ -1,8 +1,11 @@
 "use client";
 
 import { parseSupplyText, type KnownBrand, type ParsedSheet } from "@/stash/invoice";
-import { parseSheetTable } from "@/stash/sheet-table";
+import { parseSheetTable, pickRichestSheet } from "@/stash/sheet-table";
 import { fileToJpegs, filesToJpegs } from "@/components/stash/sheet-files";
+
+/** Bumped when client parse logic changes — visible in UI to confirm deploy. */
+export const SUPPLY_PARSE_VERSION = "parse-v3";
 
 function isTableFile(file: File) {
   const name = file.name.toLowerCase();
@@ -23,11 +26,18 @@ function isTableFile(file: File) {
 async function readXlsxAsText(file: File): Promise<string> {
   const XLSX = await import("xlsx");
   const data = await file.arrayBuffer();
-  const book = XLSX.read(data, { type: "array" });
-  const sheetName = book.SheetNames[0];
-  if (!sheetName) throw new Error("В Excel нет листов");
-  const sheet = book.Sheets[sheetName];
-  return XLSX.utils.sheet_to_csv(sheet, { FS: ";" });
+  const book = XLSX.read(data, { type: "array", cellDates: false, raw: false });
+  if (!book.SheetNames.length) throw new Error("В Excel нет листов");
+  // TDK / 1C often put the grid on sheet 2 or after a title sheet — read them all.
+  const parts: string[] = [];
+  for (const sheetName of book.SheetNames) {
+    const sheet = book.Sheets[sheetName];
+    if (!sheet) continue;
+    const csv = XLSX.utils.sheet_to_csv(sheet, { FS: ";", blankrows: false });
+    if (csv.replace(/[;\s]/g, "").length > 8) parts.push(csv);
+  }
+  if (!parts.length) throw new Error("В Excel нет заполненных листов");
+  return parts.join("\n");
 }
 
 async function readTableFile(file: File, brands: KnownBrand[]): Promise<ParsedSheet> {
@@ -38,7 +48,7 @@ async function readTableFile(file: File, brands: KnownBrand[]): Promise<ParsedSh
   } else {
     text = await file.text();
   }
-  const sheet = parseSheetTable(text, brands);
+  const sheet = pickRichestSheet(parseSheetTable(text, brands), parseSupplyText(text, brands));
   if (!sheet.rows.length) {
     throw new Error("В таблице не нашлось позиций. Нужны колонки: бренд/аромат, граммы, пачки, цена.");
   }
@@ -79,7 +89,7 @@ async function ocrImages(images: string[], onStatus?: (msg: string) => void): Pr
     for (let i = 0; i < images.length; i += 1) {
       onStatus?.(`Читаю страницу ${i + 1} из ${images.length}…`);
       const { data } = await worker.recognize(images[i]);
-      parts.push(data.text);
+      parts.push(data.text || "");
     }
     return parts.join("\n");
   } finally {
@@ -89,14 +99,13 @@ async function ocrImages(images: string[], onStatus?: (msg: string) => void): Pr
 
 async function tryServerRead(images: string[]): Promise<ParsedSheet | null> {
   try {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 18_000);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12_000);
     const res = await fetch("/api/stash/supplies/read", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ images }),
-      signal: ctrl.signal,
-      cache: "no-store",
+      body: JSON.stringify({ images: images.slice(0, 3) }),
+      signal: controller.signal,
     }).finally(() => clearTimeout(timer));
     const data = (await res.json().catch(() => ({}))) as {
       rows?: ParsedSheet["rows"];
@@ -117,6 +126,13 @@ async function tryServerRead(images: string[]): Promise<ParsedSheet | null> {
   }
 }
 
+function brandHits(text: string) {
+  return (
+    text.match(/sebero|себер|blackburn|блэкберн|deus|деус|jent|джент|darkside|musthave|spectrum/gi) ||
+    []
+  ).length;
+}
+
 /**
  * End-to-end sheet import in the browser:
  * tables (CSV/XLSX) → PDF text → optional server AI → on-device OCR.
@@ -130,7 +146,7 @@ export async function readSupplyFiles(
 
   const table = files.find(isTableFile);
   if (table) {
-    onStatus?.("Читаю таблицу…");
+    onStatus?.(`Читаю таблицу… (${SUPPLY_PARSE_VERSION})`);
     return readTableFile(table, brands);
   }
 
@@ -139,10 +155,11 @@ export async function readSupplyFiles(
     onStatus?.("Смотрю текст в PDF…");
     const text = await pdfTextIfAny(file);
     if (text.replace(/\s/g, "").length > 40) {
-      const sheet = parseSupplyText(text, brands);
-      if (sheet.rows.length) return sheet;
-      const tableSheet = parseSheetTable(text, brands);
-      if (tableSheet.rows.length) return tableSheet;
+      const sheet = pickRichestSheet(parseSupplyText(text, brands), parseSheetTable(text, brands));
+      // Don't accept 1–2 accidental rows when the PDF names dozens of brands.
+      if (sheet.rows.length >= 3 || brandHits(text) <= 3) {
+        if (sheet.rows.length) return sheet;
+      }
     }
   }
 
@@ -151,13 +168,14 @@ export async function readSupplyFiles(
 
   onStatus?.("Пробую быстрое чтение…");
   const fromServer = await tryServerRead(images);
-  if (fromServer?.rows.length) return fromServer;
 
   const ocrText = await ocrImages(images, onStatus);
-  const fromOcr = parseSupplyText(ocrText, brands);
+  const fromOcr = pickRichestSheet(
+    parseSupplyText(ocrText, brands),
+    parseSheetTable(ocrText, brands),
+    fromServer,
+  );
   if (fromOcr.rows.length) return fromOcr;
-  const fromTable = parseSheetTable(ocrText, brands);
-  if (fromTable.rows.length) return fromTable;
 
   throw new Error(
     "Не разобрал бланк. Пришлите CSV/Excel с колонками аромат·граммы·пачки·цена, вставьте текст ниже или впишите строки вручную.",
@@ -165,7 +183,7 @@ export async function readSupplyFiles(
 }
 
 export async function readSupplyPaste(text: string, brands: KnownBrand[]): Promise<ParsedSheet> {
-  const sheet = parseSheetTable(text, brands);
+  const sheet = pickRichestSheet(parseSheetTable(text, brands), parseSupplyText(text, brands));
   if (!sheet.rows.length) {
     throw new Error("В тексте нет позиций с граммовкой, пачками и ценой.");
   }
