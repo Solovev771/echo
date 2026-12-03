@@ -2,9 +2,19 @@ import { desc, eq } from "drizzle-orm";
 import { specialMixes } from "@/data/mixes";
 import { db, raw } from "./db";
 import { id } from "./ids";
+import {
+  noteKey,
+  noteNames,
+  parseMixNotes,
+  serializeMixNotes,
+  type MixNote,
+  type ShelfStockItem,
+} from "./mix-notes";
 import { mixes, type MixSource, type MixStatus } from "./schema";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+/** Default bowl share when AI/auto picks notes without explicit grams. */
+const DEFAULT_NOTE_GRAMS = 5;
 
 const NAMES = [
   "Порог",
@@ -28,7 +38,8 @@ const ZONES = [
   "Солнечный сектор",
 ];
 
-export type ShelfFlavor = { name: string; brand: string; grams: number };
+/** @deprecated Prefer ShelfStockItem — kept for type aliases in compose. */
+export type ShelfFlavor = ShelfStockItem;
 
 export type ComposedMix = {
   name: string;
@@ -36,48 +47,54 @@ export type ComposedMix = {
   character: string;
   profile: string;
   story: string;
-  notes: string[];
+  notes: MixNote[];
   source: MixSource;
 };
 
 export function parseNoteNames(raw: string): string[] {
-  try {
-    const data = JSON.parse(raw) as unknown;
-    if (!Array.isArray(data)) return [];
-    return data.flatMap((item) => {
-      if (typeof item === "string" && item.trim()) return [item.trim()];
-      if (item && typeof item === "object" && "name" in item && typeof (item as { name: unknown }).name === "string") {
-        const name = (item as { name: string }).name.trim();
-        return name ? [name] : [];
-      }
-      return [];
-    });
-  } catch {
-    return [];
-  }
+  return noteNames(parseMixNotes(raw));
 }
 
-export async function shelfFlavors(venueId: string): Promise<ShelfFlavor[]> {
+export { parseMixNotes, serializeMixNotes, type MixNote, type ShelfStockItem };
+
+export async function shelfStock(venueId: string): Promise<ShelfStockItem[]> {
   const result = await raw().execute({
     sql: `
-      SELECT f.name AS name, b.name AS brand, s.grams AS grams
+      SELECT f.id AS flavor_id, f.name AS name, f.pack_grams AS pack_grams,
+             b.id AS brand_id, b.name AS brand, s.grams AS grams
       FROM stock s
       JOIN flavors f ON f.id = s.flavor_id
       JOIN brands b ON b.id = f.brand_id
       WHERE s.venue_id = ? AND s.grams > 0
+      ORDER BY s.grams DESC, b.name COLLATE NOCASE, f.name COLLATE NOCASE
     `,
     args: [venueId],
   });
-  const byName = new Map<string, ShelfFlavor>();
+  const out: ShelfStockItem[] = [];
   for (const row of result.rows) {
+    const flavorId = String(row.flavor_id ?? "").trim();
     const name = String(row.name ?? "").trim();
-    if (!name) continue;
-    const have = Number(row.grams ?? 0);
-    const key = name.toLowerCase();
+    if (!flavorId || !name) continue;
+    out.push({
+      flavorId,
+      brandId: String(row.brand_id ?? ""),
+      brand: String(row.brand ?? ""),
+      name,
+      packGrams: Number(row.pack_grams ?? 0) || 0,
+      grams: Number(row.grams ?? 0) || 0,
+    });
+  }
+  return out;
+}
+
+/** Unique-by-name view for AI compose (keeps richest stock row). */
+export async function shelfFlavors(venueId: string): Promise<ShelfStockItem[]> {
+  const all = await shelfStock(venueId);
+  const byName = new Map<string, ShelfStockItem>();
+  for (const item of all) {
+    const key = item.name.toLowerCase();
     const current = byName.get(key);
-    if (!current || have > current.grams) {
-      byName.set(key, { name, brand: String(row.brand ?? ""), grams: have });
-    }
+    if (!current || item.grams > current.grams) byName.set(key, item);
   }
   return [...byName.values()].sort((a, b) => b.grams - a.grams || a.name.localeCompare(b.name, "ru"));
 }
@@ -88,30 +105,37 @@ function takenNames(extra: string[]) {
   );
 }
 
-function noteKey(notes: string[]) {
-  return notes
-    .map((note) => note.toLowerCase())
-    .sort()
-    .join("|");
+function toNote(item: ShelfStockItem, grams = DEFAULT_NOTE_GRAMS): MixNote {
+  return {
+    flavorId: item.flavorId,
+    name: item.name,
+    brandName: item.brand,
+    grams: Math.min(item.grams, Math.max(1, grams)),
+  };
 }
 
-function shelfCompose(available: ShelfFlavor[], usedNames: string[], usedSets: Set<string>, index: number): ComposedMix {
-  const unique = available.map((item) => item.name);
-  const width = Math.min(4, unique.length >= 4 && index % 2 === 1 ? 4 : 3);
-  let chosen: string[] = [];
-  for (let shift = 0; shift < unique.length; shift += 1) {
-    const start = (index + shift) % unique.length;
-    const notes = Array.from({ length: width }, (_, i) => unique[(start + i) % unique.length]);
-    if (new Set(notes.map((note) => note.toLowerCase())).size < width) continue;
-    if (usedSets.has(noteKey(notes))) continue;
-    chosen = notes;
+function shelfCompose(
+  available: ShelfStockItem[],
+  usedNames: string[],
+  usedSets: Set<string>,
+  index: number,
+): ComposedMix {
+  const width = Math.min(4, available.length >= 4 && index % 2 === 1 ? 4 : 3);
+  let chosen: ShelfStockItem[] = [];
+  for (let shift = 0; shift < available.length; shift += 1) {
+    const start = (index + shift) % available.length;
+    const slice = Array.from({ length: width }, (_, i) => available[(start + i) % available.length]);
+    if (new Set(slice.map((n) => n.flavorId)).size < width) continue;
+    if (usedSets.has(noteKey(slice.map((s) => toNote(s))))) continue;
+    chosen = slice;
     break;
   }
   if (chosen.length === 0) {
-    chosen = unique.slice(0, width);
+    chosen = available.slice(0, width);
   }
+  const notes = chosen.map((item) => toNote(item));
   const name = NAMES.find((candidate) => !usedNames.includes(candidate.toLowerCase())) ?? `Чаша ${index + 1}`;
-  const [a, b, c, d] = chosen;
+  const [a, b, c, d] = notes.map((n) => n.name);
   const zone = ZONES[index % ZONES.length];
   const story = d
     ? `${a} держит низ, ${b} открывает середину, ${c} и ${d} остаются после. Не разгоняй — дай чаше самой дойти.`
@@ -120,9 +144,9 @@ function shelfCompose(available: ShelfFlavor[], usedNames: string[], usedSets: S
     name,
     zone,
     character: "С полки · спокойно",
-    profile: chosen.join(", "),
+    profile: notes.map((n) => `${n.name} ${n.grams}г`).join(", "),
     story,
-    notes: chosen,
+    notes,
     source: "shelf",
   };
 }
@@ -132,13 +156,13 @@ function clip(value: string, max: number) {
   return clean.length > max ? clean.slice(0, max - 1).trimEnd() : clean;
 }
 
-function matchNote(note: string, available: ShelfFlavor[]) {
+function matchShelf(note: string, available: ShelfStockItem[]) {
   const key = note.trim().toLowerCase();
-  return available.find((item) => item.name.toLowerCase() === key)?.name ?? null;
+  return available.find((item) => item.name.toLowerCase() === key) ?? null;
 }
 
 async function modelCompose(
-  available: ShelfFlavor[],
+  available: ShelfStockItem[],
   usedNames: string[],
 ): Promise<ComposedMix | null> {
   const key = process.env.AURA_AI_API_KEY?.trim();
@@ -176,7 +200,11 @@ async function modelCompose(
             content: JSON.stringify({
               examples,
               takenNames: usedNames,
-              onShelf: available.map((item) => ({ name: item.name, brand: item.brand, grams: item.grams })),
+              onShelf: available.map((item) => ({
+                name: item.name,
+                brand: item.brand,
+                grams: item.grams,
+              })),
             }),
           },
         ],
@@ -184,9 +212,9 @@ async function modelCompose(
     });
     if (!response.ok) return null;
     const payload = (await response.json()) as { choices?: { message?: { content?: string } }[] };
-    const raw = payload.choices?.[0]?.message?.content;
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as {
+    const rawText = payload.choices?.[0]?.message?.content;
+    if (!rawText) return null;
+    const parsed = JSON.parse(rawText) as {
       name?: unknown;
       zone?: unknown;
       character?: unknown;
@@ -195,11 +223,17 @@ async function modelCompose(
       notes?: unknown;
     };
     if (!Array.isArray(parsed.notes)) return null;
-    const notes = parsed.notes
-      .map((note) => (typeof note === "string" ? matchNote(note, available) : null))
-      .filter((note): note is string => Boolean(note));
-    const unique = [...new Set(notes)];
-    if (unique.length < 3 || unique.length > 4) return null;
+    const matched = parsed.notes
+      .map((note) => (typeof note === "string" ? matchShelf(note, available) : null))
+      .filter((item): item is ShelfStockItem => Boolean(item));
+    const uniqueIds = new Set<string>();
+    const notes: MixNote[] = [];
+    for (const item of matched) {
+      if (uniqueIds.has(item.flavorId)) continue;
+      uniqueIds.add(item.flavorId);
+      notes.push(toNote(item));
+    }
+    if (notes.length < 3 || notes.length > 4) return null;
     const name = typeof parsed.name === "string" ? clip(parsed.name, 40) : "";
     const story = typeof parsed.story === "string" ? clip(parsed.story, 500) : "";
     if (!name || !story) return null;
@@ -210,9 +244,12 @@ async function modelCompose(
         typeof parsed.character === "string" && parsed.character.trim()
           ? clip(parsed.character, 80)
           : "С полки",
-      profile: typeof parsed.profile === "string" && parsed.profile.trim() ? clip(parsed.profile, 120) : unique.join(", "),
+      profile:
+        typeof parsed.profile === "string" && parsed.profile.trim()
+          ? clip(parsed.profile, 120)
+          : notes.map((n) => `${n.name} ${n.grams}г`).join(", "),
       story,
-      notes: unique,
+      notes,
       source: "model",
     };
   } catch {
@@ -229,7 +266,7 @@ export async function composeForVenue(venueId: string): Promise<ComposedMix> {
   }
   const existing = await db().query.mixes.findMany({ where: eq(mixes.venueId, venueId) });
   const usedNames = [...takenNames(existing.map((mix) => mix.name))];
-  const usedSets = new Set(existing.map((mix) => noteKey(parseNoteNames(mix.notes))));
+  const usedSets = new Set(existing.map((mix) => noteKey(parseMixNotes(mix.notes))));
   const fromModel = await modelCompose(available, usedNames);
   if (fromModel && !usedNames.includes(fromModel.name.toLowerCase())) return fromModel;
   return shelfCompose(available, usedNames, usedSets, existing.length);
@@ -244,7 +281,7 @@ export async function saveMix(venueId: string, mix: ComposedMix, status: MixStat
     character: mix.character,
     profile: mix.profile,
     story: mix.story,
-    notes: JSON.stringify(mix.notes.map((name) => ({ name }))),
+    notes: serializeMixNotes(mix.notes),
     status,
     source: mix.source,
     createdAt: new Date(),

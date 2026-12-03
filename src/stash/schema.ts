@@ -153,7 +153,7 @@ export type MixStatus = (typeof MIX_STATUSES)[number];
 export const MIX_SOURCES = ["shelf", "model", "auto"] as const;
 export type MixSource = (typeof MIX_SOURCES)[number];
 
-/** A bowl composed from what is actually on the shelf. Notes are a JSON array of names. */
+/** A bowl composed from shelf stock. Notes JSON: {flavorId,name,brandName,grams}[]. */
 export const mixes = sqliteTable("mixes", {
   id: text("id").primaryKey(),
   venueId: text("venue_id").notNull(),

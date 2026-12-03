@@ -399,7 +399,7 @@ export function StashShell({
                     hint="Вставить закрытие смены: касса, команда, кальяны"
                   />
                 )}
-                <SheetLink href={`/stash/${venue.slug}/mixes`} icon={Blend} label="Миксы" hint="Чаша из того, что на точке" />
+                <SheetLink href={`/stash/${venue.slug}/mixes`} icon={Blend} label="Миксы" hint="Состав со склада · граммы · списание" />
                 <SheetLink
                   href={`/stash/${venue.slug}/chefs`}
                   icon={Flame}
