@@ -1,11 +1,21 @@
 import { Building2, Truck } from "lucide-react";
 import { requireVenueAccess } from "@/stash/access";
-import { formatPrice } from "@/stash/packs";
 import { loadSupplierStats } from "@/stash/suppliers";
 import { HardNavLink } from "@/components/stash/hard-nav-link";
 import { SupplierCards } from "@/components/stash/supplier-cards";
 
 export const dynamic = "force-dynamic";
+
+function formatRubPerGram(kopecksPerGram: number | null) {
+  if (kopecksPerGram == null || !Number.isFinite(kopecksPerGram) || kopecksPerGram <= 0) {
+    return "—";
+  }
+  const rubles = kopecksPerGram / 100;
+  return `${rubles.toLocaleString("ru-RU", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })} ₽/г`;
+}
 
 export default async function SuppliersPage({
   params,
@@ -15,11 +25,11 @@ export default async function SuppliersPage({
   const { venue: slug } = await params;
   const { venue } = await requireVenueAccess(slug);
   const suppliers = await loadSupplierStats(venue.id);
-  const withPrices = suppliers.filter((s) => s.avgPackPriceKopecks != null);
-  const avgAcross =
-    withPrices.length > 0
+  const withGram = suppliers.filter((s) => s.avgPerGramKopecks != null);
+  const avgGramAcross =
+    withGram.length > 0
       ? Math.round(
-          withPrices.reduce((sum, s) => sum + (s.avgPackPriceKopecks ?? 0), 0) / withPrices.length,
+          withGram.reduce((sum, s) => sum + (s.avgPerGramKopecks ?? 0), 0) / withGram.length,
         )
       : null;
 
@@ -31,8 +41,8 @@ export default async function SuppliersPage({
           <div>
             <h1 className="text-2xl font-semibold md:text-3xl">Поставщики</h1>
             <p className="mt-1 text-sm text-[var(--aura-muted)]">
-              Цены из поля «Поставщик» в поставках: средняя, мин/макс за пачку и разбивка по
-              ароматам.
+              По полю «Поставщик»: бренды и цена за граммовку со счёта. Конкретные ароматы не
+              показываем.
             </p>
           </div>
           <HardNavLink
@@ -50,8 +60,8 @@ export default async function SuppliersPage({
           <Building2 className="size-10 text-[var(--aura-muted)]" aria-hidden />
           <p className="font-semibold">Поставщиков пока нет</p>
           <p className="max-w-sm text-sm text-[var(--aura-muted)]">
-            Укажите имя в поле «Поставщик» при новой поставке — здесь появятся средние цены пачек
-            по каждому поставщику.
+            Укажите имя в поле «Поставщик» при новой поставке — здесь появятся бренды и цены за
+            граммовку по счёту.
           </p>
           <HardNavLink
             href={`/stash/${slug}/supplies/new`}
@@ -69,8 +79,8 @@ export default async function SuppliersPage({
               value={String(suppliers.reduce((n, s) => n + s.supplyCount, 0))}
             />
             <Tile
-              label="Ср. цена пачки"
-              value={avgAcross == null ? "—" : formatPrice(avgAcross)}
+              label="Ср. ₽/г по счёту"
+              value={formatRubPerGram(avgGramAcross)}
               accent
             />
           </section>

@@ -1,16 +1,18 @@
 import { raw } from "./db";
 
-export type SupplierSkuStat = {
+/** Brand + фасовка as billed on the supply invoice — no aroma names. */
+export type SupplierBrandStat = {
   brandName: string;
-  lineName: string;
-  flavorName: string;
   packGrams: number;
   packs: number;
   lineCount: number;
-  avgPriceKopecks: number;
-  minPriceKopecks: number;
-  maxPriceKopecks: number;
-  lastPriceKopecks: number;
+  /** Average pack price from supply lines (счёт). */
+  avgPackPriceKopecks: number;
+  minPackPriceKopecks: number;
+  maxPackPriceKopecks: number;
+  lastPackPriceKopecks: number;
+  /** Weighted avg ₽/г from invoice pack price ÷ граммовка. */
+  avgPerGramKopecks: number;
   lastAt: Date;
 };
 
@@ -24,10 +26,12 @@ export type SupplierStat = {
   packs: number;
   totalSpendKopecks: number;
   avgPackPriceKopecks: number | null;
+  /** Weighted avg ₽/г across all priced packs with known граммовка. */
+  avgPerGramKopecks: number | null;
   minPackPriceKopecks: number | null;
   maxPackPriceKopecks: number | null;
   lastAt: Date | null;
-  skus: SupplierSkuStat[];
+  brands: SupplierBrandStat[];
 };
 
 type LineRow = {
@@ -35,14 +39,12 @@ type LineRow = {
   supplier: string;
   created_at: number;
   brand_name: string;
-  flavor_name: string;
-  line_name: string;
   pack_grams: number;
   price_kopecks: number | null;
   packs: number;
 };
 
-function foldSupplier(name: string) {
+function foldName(name: string) {
   return name
     .trim()
     .toLowerCase()
@@ -52,23 +54,13 @@ function foldSupplier(name: string) {
     .trim();
 }
 
-function skuKey(row: {
-  brandName: string;
-  lineName: string;
-  flavorName: string;
-  packGrams: number;
-}) {
-  return [
-    foldSupplier(row.brandName),
-    foldSupplier(row.lineName),
-    foldSupplier(row.flavorName),
-    row.packGrams,
-  ].join("\u0000");
+function brandKey(brandName: string, packGrams: number) {
+  return `${foldName(brandName)}\u0000${packGrams}`;
 }
 
 /**
  * Price stats grouped by the «Поставщик» field on supplies.
- * Empty / missing supplier is ignored — those deliveries stay only under Поставки.
+ * Breakdown is brand + граммовка with invoice pack / per-gram prices — no aromas.
  */
 export async function loadSupplierStats(venueId: string): Promise<SupplierStat[]> {
   const result = await raw().execute({
@@ -77,8 +69,6 @@ export async function loadSupplierStats(venueId: string): Promise<SupplierStat[]
             s.supplier AS supplier,
             s.created_at AS created_at,
             l.brand_name AS brand_name,
-            l.flavor_name AS flavor_name,
-            l.line_name AS line_name,
             l.pack_grams AS pack_grams,
             l.price_kopecks AS price_kopecks,
             l.packs AS packs
@@ -91,6 +81,21 @@ export async function loadSupplierStats(venueId: string): Promise<SupplierStat[]
     args: [venueId],
   });
 
+  type BrandAcc = {
+    brandName: string;
+    packGrams: number;
+    packs: number;
+    lineCount: number;
+    spend: number;
+    pricedPacks: number;
+    gramSpend: number;
+    pricedGrams: number;
+    min: number;
+    max: number;
+    lastPrice: number;
+    lastAt: number;
+  };
+
   type Acc = {
     key: string;
     name: string;
@@ -100,26 +105,12 @@ export async function loadSupplierStats(venueId: string): Promise<SupplierStat[]
     packs: number;
     totalSpendKopecks: number;
     pricedPacks: number;
+    gramSpend: number;
+    pricedGrams: number;
     minPackPriceKopecks: number | null;
     maxPackPriceKopecks: number | null;
     lastAt: number | null;
-    skus: Map<
-      string,
-      {
-        brandName: string;
-        lineName: string;
-        flavorName: string;
-        packGrams: number;
-        packs: number;
-        lineCount: number;
-        spend: number;
-        pricedPacks: number;
-        min: number;
-        max: number;
-        lastPrice: number;
-        lastAt: number;
-      }
-    >;
+    brands: Map<string, BrandAcc>;
   };
 
   const bySupplier = new Map<string, Acc>();
@@ -128,7 +119,7 @@ export async function loadSupplierStats(venueId: string): Promise<SupplierStat[]
     const row = rawRow as unknown as LineRow;
     const supplierName = String(row.supplier || "").trim();
     if (!supplierName) continue;
-    const key = foldSupplier(supplierName);
+    const key = foldName(supplierName);
     if (!key) continue;
 
     let acc = bySupplier.get(key);
@@ -142,10 +133,12 @@ export async function loadSupplierStats(venueId: string): Promise<SupplierStat[]
         packs: 0,
         totalSpendKopecks: 0,
         pricedPacks: 0,
+        gramSpend: 0,
+        pricedGrams: 0,
         minPackPriceKopecks: null,
         maxPackPriceKopecks: null,
         lastAt: null,
-        skus: new Map(),
+        brands: new Map(),
       };
       bySupplier.set(key, acc);
     }
@@ -165,6 +158,8 @@ export async function loadSupplierStats(venueId: string): Promise<SupplierStat[]
     const priceRaw = row.price_kopecks;
     const price = priceRaw == null ? null : Number(priceRaw);
     const priceOk = price != null && Number.isFinite(price) && price > 0;
+    const packGrams = Number(row.pack_grams) || 0;
+    const brandName = String(row.brand_name || "").trim() || "—";
 
     if (priceOk && packs > 0) {
       acc.totalSpendKopecks += price * packs;
@@ -173,63 +168,74 @@ export async function loadSupplierStats(venueId: string): Promise<SupplierStat[]
         acc.minPackPriceKopecks == null ? price : Math.min(acc.minPackPriceKopecks, price);
       acc.maxPackPriceKopecks =
         acc.maxPackPriceKopecks == null ? price : Math.max(acc.maxPackPriceKopecks, price);
+      if (packGrams > 0) {
+        acc.gramSpend += price * packs;
+        acc.pricedGrams += packGrams * packs;
+      }
     }
 
-    const brandName = String(row.brand_name || "").trim() || "—";
-    const flavorName = String(row.flavor_name || "").trim() || "—";
-    const lineName = String(row.line_name || "").trim();
-    const packGrams = Number(row.pack_grams) || 0;
-    const sKey = skuKey({ brandName, lineName, flavorName, packGrams });
-    let sku = acc.skus.get(sKey);
-    if (!sku) {
-      sku = {
+    const bKey = brandKey(brandName, packGrams);
+    let brand = acc.brands.get(bKey);
+    if (!brand) {
+      brand = {
         brandName,
-        lineName,
-        flavorName,
         packGrams,
         packs: 0,
         lineCount: 0,
         spend: 0,
         pricedPacks: 0,
+        gramSpend: 0,
+        pricedGrams: 0,
         min: Number.POSITIVE_INFINITY,
         max: 0,
         lastPrice: 0,
         lastAt: 0,
       };
-      acc.skus.set(sKey, sku);
+      acc.brands.set(bKey, brand);
     }
-    sku.lineCount += 1;
-    sku.packs += packs;
+    brand.lineCount += 1;
+    brand.packs += packs;
     if (priceOk && packs > 0) {
-      sku.spend += price * packs;
-      sku.pricedPacks += packs;
-      sku.min = Math.min(sku.min, price);
-      sku.max = Math.max(sku.max, price);
-      if (createdAt >= sku.lastAt) {
-        sku.lastAt = createdAt;
-        sku.lastPrice = price;
+      brand.spend += price * packs;
+      brand.pricedPacks += packs;
+      brand.min = Math.min(brand.min, price);
+      brand.max = Math.max(brand.max, price);
+      if (packGrams > 0) {
+        brand.gramSpend += price * packs;
+        brand.pricedGrams += packGrams * packs;
+      }
+      if (createdAt >= brand.lastAt) {
+        brand.lastAt = createdAt;
+        brand.lastPrice = price;
       }
     }
   }
 
   const out: SupplierStat[] = [];
   for (const acc of bySupplier.values()) {
-    const skus: SupplierSkuStat[] = [...acc.skus.values()]
-      .filter((sku) => sku.pricedPacks > 0)
-      .map((sku) => ({
-        brandName: sku.brandName,
-        lineName: sku.lineName,
-        flavorName: sku.flavorName,
-        packGrams: sku.packGrams,
-        packs: sku.packs,
-        lineCount: sku.lineCount,
-        avgPriceKopecks: Math.round(sku.spend / sku.pricedPacks),
-        minPriceKopecks: sku.min,
-        maxPriceKopecks: sku.max,
-        lastPriceKopecks: sku.lastPrice,
-        lastAt: new Date(sku.lastAt),
+    const brands: SupplierBrandStat[] = [...acc.brands.values()]
+      .filter((b) => b.pricedPacks > 0)
+      .map((b) => ({
+        brandName: b.brandName,
+        packGrams: b.packGrams,
+        packs: b.packs,
+        lineCount: b.lineCount,
+        avgPackPriceKopecks: Math.round(b.spend / b.pricedPacks),
+        minPackPriceKopecks: b.min,
+        maxPackPriceKopecks: b.max,
+        lastPackPriceKopecks: b.lastPrice,
+        avgPerGramKopecks:
+          b.pricedGrams > 0
+            ? Math.round(b.gramSpend / b.pricedGrams)
+            : b.packGrams > 0
+              ? Math.round(b.spend / b.pricedPacks / b.packGrams)
+              : 0,
+        lastAt: new Date(b.lastAt),
       }))
-      .sort((a, b) => b.packs - a.packs || a.brandName.localeCompare(b.brandName, "ru"));
+      .sort(
+        (a, b) =>
+          a.brandName.localeCompare(b.brandName, "ru") || a.packGrams - b.packGrams,
+      );
 
     out.push({
       key: acc.key,
@@ -240,10 +246,12 @@ export async function loadSupplierStats(venueId: string): Promise<SupplierStat[]
       totalSpendKopecks: acc.totalSpendKopecks,
       avgPackPriceKopecks:
         acc.pricedPacks > 0 ? Math.round(acc.totalSpendKopecks / acc.pricedPacks) : null,
+      avgPerGramKopecks:
+        acc.pricedGrams > 0 ? Math.round(acc.gramSpend / acc.pricedGrams) : null,
       minPackPriceKopecks: acc.minPackPriceKopecks,
       maxPackPriceKopecks: acc.maxPackPriceKopecks,
       lastAt: acc.lastAt != null ? new Date(acc.lastAt) : null,
-      skus,
+      brands,
     });
   }
 
