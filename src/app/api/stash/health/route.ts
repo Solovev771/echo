@@ -1,16 +1,15 @@
 import { connection } from "next/server";
 import { NextResponse } from "next/server";
-import { ensureStash } from "@/stash/ensure";
 import { raw } from "@/stash/db";
 
 /**
  * Public, non-secret diagnostics for “login does not work”.
  * Never returns emails, passwords, tokens, or hashes.
+ * Avoid ensureStash/bcrypt — under load that path was ~1s+; a light SELECT is enough.
  */
 export async function GET() {
   await connection();
   try {
-    await ensureStash();
     const adminsConfigured = Boolean(
       process.env.STASH_ADMIN_EMAIL?.trim() && process.env.STASH_ADMIN_PASSWORD?.trim(),
     );
@@ -45,7 +44,7 @@ export async function GET() {
   } catch (err) {
     const message = err instanceof Error ? err.message : "error";
     const kind =
-      /TURSO|LIBSQL|URL_INVALID/i.test(message)
+      /TURSO|LIBSQL|URL_INVALID|no such table/i.test(message)
         ? "database"
         : /STASH_SESSION_SECRET/i.test(message)
           ? "secret"

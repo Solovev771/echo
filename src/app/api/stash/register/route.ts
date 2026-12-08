@@ -17,7 +17,7 @@ const bodySchema = z.object({
 });
 
 export async function GET() {
-  await ensureStash();
+  await ensureStash({ syncAccounts: false });
   const [venueRows, counts] = await Promise.all([
     db().query.venues.findMany(),
     staffCounts(),

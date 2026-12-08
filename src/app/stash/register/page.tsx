@@ -6,7 +6,8 @@ import { STAFF_PER_VENUE, staffCounts } from "@/stash/seats";
 export const dynamic = "force-dynamic";
 
 export default async function StashRegisterPage() {
-  await ensureStash();
+  // Read path: schema only — skip bcrypt admin sync (once-per-process still runs on login).
+  await ensureStash({ syncAccounts: false });
   const [venueRows, counts] = await Promise.all([db().query.venues.findMany(), staffCounts()]);
   const venues = venueRows.map((venue) => {
     const taken = counts.get(venue.id) ?? 0;

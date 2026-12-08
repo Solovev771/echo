@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { AuraDialog, Field } from "@/components/stash/kit";
+import { stashFetch } from "@/stash/client-fetch";
 
 type MixNoteView = {
   flavorId: string | null;
@@ -81,7 +82,7 @@ export function MixStudio({
     setBusy(key);
     setError("");
     try {
-      const res = await fetch("/api/stash/mixes", {
+      const res = await stashFetch("/api/stash/mixes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ venueSlug, ...body }),
@@ -93,8 +94,8 @@ export function MixStudio({
       }
       window.location.reload();
       return true;
-    } catch {
-      setError("Нет связи с сервером");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Нет связи с сервером");
       return false;
     } finally {
       setBusy("");
@@ -108,7 +109,7 @@ export function MixStudio({
     setBusy("settings");
     setError("");
     try {
-      const res = await fetch("/api/stash/mixes", {
+      const res = await stashFetch("/api/stash/mixes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -126,10 +127,10 @@ export function MixStudio({
         return;
       }
       window.location.reload();
-    } catch {
+    } catch (err) {
       setAuto(previous.auto);
       setPublish(previous.publish);
-      setError("Нет связи с сервером");
+      setError(err instanceof Error ? err.message : "Нет связи с сервером");
     } finally {
       setBusy("");
     }

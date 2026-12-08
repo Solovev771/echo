@@ -324,6 +324,11 @@ async function seed() {
 
 /** Once per process — avoid Turso write storms that freeze staff login. */
 let kmStaffSynced = false;
+/**
+ * Once per process — bcrypt compare on every warm ensure made /stash/register and
+ * /api/stash/health take ~1s+ under concurrent load. Env passwords only change on redeploy.
+ */
+let envAdminsSynced = false;
 
 /**
  * Create the three KM staff accounts if missing. Never deletes memberships or
@@ -378,6 +383,7 @@ export async function syncKmStaff() {
  * and production login stays 401 forever after the first migrate.
  */
 export async function syncEnvAdmins() {
+  if (envAdminsSynced) return;
   const database = db();
   const now = new Date();
   const adminSpecs = [
@@ -472,11 +478,15 @@ export async function syncEnvAdmins() {
     }
   }
 
-  if (allVenues.length === 0 || adminIds.length === 0) return;
+  if (allVenues.length === 0 || adminIds.length === 0) {
+    envAdminsSynced = true;
+    return;
+  }
   const rows = adminIds.flatMap((userId) =>
     allVenues.map((venue) => ({ id: id("mem"), userId, venueId: venue.id })),
   );
   await database.insert(memberships).values(rows).onConflictDoNothing();
+  envAdminsSynced = true;
 }
 
 /** Drop extra venue memberships so a staff account cannot see both points. */
@@ -521,15 +531,22 @@ function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promi
   });
 }
 
-export async function ensureStash() {
+/**
+ * Ensures schema/seed. Account sync (bcrypt) runs at most once per process unless
+ * `syncAccounts` is forced — keep it on for login/register POST, skip for read pages.
+ */
+export async function ensureStash(opts?: { syncAccounts?: boolean }) {
+  const syncAccounts = opts?.syncAccounts !== false;
   await connection();
   if (!ready) {
     ready = (async () => {
       try {
-        // Warm path: skip heavy migrate/seed, but always re-sync env admins.
+        // Warm path: skip heavy migrate/seed; account sync is optional/once.
         if (await schemaIsCurrent()) {
-          await syncEnvAdmins();
-          await syncKmStaff();
+          if (syncAccounts) {
+            await syncEnvAdmins();
+            await syncKmStaff();
+          }
           return;
         }
         await migrate();
@@ -540,6 +557,10 @@ export async function ensureStash() {
         // and pile onto Turso while Королёв shelf inserts are still running.
         await writeSchemaVersion();
         await seed();
+        if (syncAccounts) {
+          await syncEnvAdmins();
+          await syncKmStaff();
+        }
       } catch (err) {
         ready = null;
         throw err;
@@ -556,5 +577,10 @@ export async function ensureStash() {
     // Drop a stuck bootstrap so the next request can retry after Turso recovers.
     ready = null;
     throw err;
+  }
+  // Warm path may have finished without account sync; honor a later sync request.
+  if (syncAccounts) {
+    await syncEnvAdmins();
+    await syncKmStaff();
   }
 }
