@@ -250,7 +250,7 @@ function StatTile({
     <div className="rounded-xl border border-white/10 bg-[#121110]/85 px-2 py-2 sm:px-3 sm:py-2.5">
       <p className="text-[10px] leading-tight text-[var(--aura-muted)] sm:text-[11px]">{label}</p>
       <p
-        className={`mt-0.5 text-sm font-semibold whitespace-nowrap tabular-nums sm:mt-1 sm:text-base md:text-lg ${
+        className={`mt-0.5 max-w-full overflow-hidden text-[12px] font-semibold text-ellipsis whitespace-nowrap tabular-nums sm:mt-1 sm:text-base md:text-lg ${
           accent ? "text-[#f0a65a]" : ""
         }`}
       >

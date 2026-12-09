@@ -106,7 +106,11 @@ export default async function KmStaffReportPage({
             <Tile label="ЗП всего" value={money(stats.totalSalaryRub)} accent />
             <Tile label="Ср. смена" value={money(avgSalaryRub)} accent />
             <Tile label="Кальянов" value={String(stats.totalHookahs)} />
-            <Tile label="Меню" value={money(stats.totalMenuAmountRub)} />
+            <Tile
+              label="Меню"
+              value={money(stats.totalMenuAmountRub)}
+              className="col-span-2 lg:col-span-1"
+            />
           </section>
 
           <div className="grid gap-3 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:gap-5">
@@ -204,16 +208,20 @@ function Tile({
   label,
   value,
   accent,
+  className = "",
 }: {
   label: string;
   value: string;
   accent?: boolean;
+  className?: string;
 }) {
   return (
-    <div className="rounded-xl border border-white/10 bg-[#121110]/85 px-2 py-2 sm:px-3 sm:py-2.5">
+    <div
+      className={`rounded-xl border border-white/10 bg-[#121110]/85 px-2 py-2 sm:px-3 sm:py-2.5 ${className}`}
+    >
       <p className="text-[10px] leading-tight text-[var(--aura-muted)] sm:text-[11px]">{label}</p>
       <p
-        className={`mt-0.5 text-sm font-semibold whitespace-nowrap tabular-nums sm:mt-1 sm:text-base md:text-lg ${
+        className={`mt-0.5 text-[13px] font-semibold whitespace-nowrap tabular-nums sm:mt-1 sm:text-base md:text-lg ${
           accent ? "text-[#f0a65a]" : ""
         }`}
       >
