@@ -19,6 +19,16 @@ function pct(share: number) {
   return formatSharePct(share);
 }
 
+const WEEKDAY_SHORT: Record<string, string> = {
+  понедельник: "пн",
+  вторник: "вт",
+  среда: "ср",
+  четверг: "чт",
+  пятница: "пт",
+  суббота: "сб",
+  воскресенье: "вс",
+};
+
 export default async function ShiftStatsPage({
   params,
   searchParams,
@@ -80,7 +90,7 @@ export default async function ShiftStatsPage({
         </div>
       ) : (
         <>
-          <section className="grid grid-cols-3 gap-1.5 sm:grid-cols-3 lg:grid-cols-6 lg:gap-2">
+          <section className="grid grid-cols-3 gap-1.5 sm:grid-cols-3 md:grid-cols-6 md:gap-2">
             <StatTile label="Смен" value={String(stats.shiftCount)} />
             <StatTile label="Ср. касса" value={money(stats.avgCashRub)} accent />
             <StatTile
@@ -146,11 +156,11 @@ export default async function ShiftStatsPage({
               <p className="px-4 py-6 text-sm text-[var(--aura-muted)]">Позиций в отчётах нет</p>
             ) : (
               <>
-                <ul className="grid grid-cols-2 text-sm xl:grid-cols-3">
+                <ul className="grid grid-cols-2 text-sm md:grid-cols-3 2xl:grid-cols-4">
                   {stats.items.map((item) => (
                     <li
                       key={item.name}
-                      className="border-b border-r border-white/6 px-2 py-1.5 sm:px-3 sm:py-2"
+                      className="min-w-0 border-b border-r border-white/6 px-2 py-1.5 sm:px-3 sm:py-2"
                     >
                       <div className="mb-1 flex items-start justify-between gap-1.5">
                         <span className="min-w-0">
@@ -193,31 +203,38 @@ export default async function ShiftStatsPage({
             <p className="hidden border-b border-white/6 px-4 py-2 text-[11px] text-[var(--aura-muted)] sm:block">
               Средняя общая касса за смены в этот день · сколько смен учтено
             </p>
-            <ul className="grid grid-cols-2 text-sm sm:grid-cols-1 sm:divide-y sm:divide-white/6 md:grid-cols-2 lg:grid-cols-1">
+            <ul className="grid grid-cols-2 text-sm md:grid-cols-3 xl:grid-cols-7">
               {stats.weekdays.map((w) => (
                 <li
                   key={w.weekday}
-                  className="border-b border-r border-white/6 px-2 py-1.5 sm:border-r-0 sm:px-4 sm:py-2.5"
+                  className="min-w-0 border-b border-r border-white/6 px-2 py-1.5 sm:px-3 sm:py-2.5"
                 >
-                  <div className="mb-1 flex items-center justify-between gap-2">
-                    <span className="capitalize text-[13px] sm:text-sm">{w.label}</span>
-                    <span className="text-right tabular-nums">
-                      {w.shifts === 0 ? (
-                        <span className="text-[var(--aura-muted)]">—</span>
-                      ) : (
-                        <>
-                          <span className="font-semibold whitespace-nowrap text-[#f0a65a]">
-                            {money(w.avgCashRub)}
-                          </span>
-                          <span className="ml-1.5 hidden text-[11px] text-[var(--aura-muted)] sm:inline">
-                            {w.shifts} см · кальяны ср. {money(w.avgHookahCashRub)}
-                          </span>
-                          <span className="ml-1 text-[10px] text-[var(--aura-muted)] sm:hidden">
-                            {w.shifts} см
-                          </span>
-                        </>
-                      )}
-                    </span>
+                  <div className="mb-1 flex flex-col gap-0.5 xl:gap-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate capitalize text-[13px] sm:text-sm">
+                        <span className="xl:hidden">{w.label}</span>
+                        <span className="hidden xl:inline">
+                          {WEEKDAY_SHORT[w.label] ?? w.label.slice(0, 2)}
+                        </span>
+                      </span>
+                      <span className="shrink-0 font-semibold whitespace-nowrap tabular-nums text-[#f0a65a]">
+                        {w.shifts === 0 ? (
+                          <span className="font-normal text-[var(--aura-muted)]">—</span>
+                        ) : (
+                          money(w.avgCashRub)
+                        )}
+                      </span>
+                    </div>
+                    {w.shifts > 0 ? (
+                      <p className="text-[10px] leading-tight text-[var(--aura-muted)] sm:text-[11px]">
+                        <span className="xl:hidden">
+                          {w.shifts} см · кальяны ср. {money(w.avgHookahCashRub)}
+                        </span>
+                        <span className="hidden xl:inline">
+                          {w.shifts} см · кал. {money(w.avgHookahCashRub)}
+                        </span>
+                      </p>
+                    ) : null}
                   </div>
                   <div className="h-0.5 overflow-hidden rounded-full bg-white/8 sm:h-1.5">
                     <div
@@ -247,7 +264,7 @@ function StatTile({
   accent?: boolean;
 }) {
   return (
-    <div className="rounded-xl border border-white/10 bg-[#121110]/85 px-2 py-2 sm:px-3 sm:py-2.5">
+    <div className="min-w-0 rounded-xl border border-white/10 bg-[#121110]/85 px-2 py-2 sm:px-3 sm:py-2.5">
       <p className="text-[10px] leading-tight text-[var(--aura-muted)] sm:text-[11px]">{label}</p>
       <p
         className={`mt-0.5 max-w-full overflow-hidden text-[12px] font-semibold text-ellipsis whitespace-nowrap tabular-nums sm:mt-1 sm:text-base md:text-lg ${

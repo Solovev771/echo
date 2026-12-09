@@ -297,7 +297,7 @@ export function StashShell({
           ) : null}
         </header>
 
-        <main className="mx-auto w-full max-w-6xl px-4 pt-5 pb-[calc(6rem+env(safe-area-inset-bottom))] md:px-8 md:pt-8 md:pb-12">
+        <main className="mx-auto w-full max-w-6xl px-4 pt-5 pb-[calc(6rem+env(safe-area-inset-bottom))] md:mx-0 md:max-w-none md:px-6 md:pt-7 md:pb-10 xl:px-8 xl:pt-8 xl:pb-12">
           {children}
         </main>
 

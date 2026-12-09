@@ -56,19 +56,20 @@ export default async function KmStaffReportPage({
             href={`/stash/${slug}/shifts/stats?${monthQ}`}
             className="stash-hit inline-flex min-h-10 items-center rounded-lg px-1 text-[var(--aura-muted)] hover:text-[#f0a65a]"
           >
-            ← Зарплата Км
+            <span className="md:hidden">← Зарплата Км</span>
+            <span className="hidden md:inline">← Зарплата Км · статистика</span>
           </HardNavLink>
         </p>
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <div className="min-w-0">
+        <div className="flex flex-wrap items-end justify-between gap-2 md:gap-3">
+          <div className="min-w-0 flex-1">
             <h1 className="text-xl font-semibold leading-tight sm:text-2xl md:text-3xl">
               Отчёт · {stats.name}
             </h1>
-            <p className="mt-0.5 hidden max-w-2xl text-sm text-[var(--aura-muted)] sm:block">
+            <p className="mt-0.5 hidden max-w-3xl text-sm text-[var(--aura-muted)] md:block">
               Смены, ЗП и что продал за {monthLabel.toLowerCase()}. На смене с несколькими Км —
               полные позиции смены каждому; % — доля в его чашах.
             </p>
-            <p className="mt-0.5 text-[12px] text-[var(--aura-muted)] sm:hidden">
+            <p className="mt-0.5 text-[12px] text-[var(--aura-muted)] md:hidden">
               {monthLabel} · смены, ЗП, продажи
             </p>
           </div>
@@ -101,7 +102,7 @@ export default async function KmStaffReportPage({
         </div>
       ) : (
         <>
-          <section className="grid grid-cols-3 gap-1.5 sm:grid-cols-3 lg:grid-cols-5 lg:gap-2">
+          <section className="grid grid-cols-3 gap-1.5 sm:grid-cols-3 md:grid-cols-5 md:gap-2">
             <Tile label="Смен" value={String(stats.shiftCount)} />
             <Tile label="ЗП всего" value={money(stats.totalSalaryRub)} accent />
             <Tile label="Ср. смена" value={money(avgSalaryRub)} accent />
@@ -109,11 +110,11 @@ export default async function KmStaffReportPage({
             <Tile
               label="Меню"
               value={money(stats.totalMenuAmountRub)}
-              className="col-span-2 lg:col-span-1"
+              className="col-span-2 md:col-span-1"
             />
           </section>
 
-          <div className="grid gap-3 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:gap-5">
+          <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1.4fr)_minmax(18rem,1fr)] xl:gap-5">
             <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#121110]/85">
               <div className="flex items-baseline justify-between gap-3 border-b border-white/8 px-2.5 py-2 sm:px-4 sm:py-2.5">
                 <h2 className="text-sm font-semibold">Что продал</h2>
@@ -124,11 +125,11 @@ export default async function KmStaffReportPage({
               {stats.items.length === 0 ? (
                 <p className="px-4 py-6 text-sm text-[var(--aura-muted)]">Позиций нет</p>
               ) : (
-                <ul className="grid grid-cols-2 xl:grid-cols-3">
+                <ul className="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-4">
                   {stats.items.map((item) => (
                     <li
                       key={item.label}
-                      className="border-b border-r border-white/6 px-2 py-1.5 sm:px-3 sm:py-2"
+                      className="min-w-0 border-b border-r border-white/6 px-2 py-1.5 sm:px-3 sm:py-2"
                     >
                       <div className="flex items-start justify-between gap-1.5">
                         <span className="min-w-0">
@@ -166,11 +167,11 @@ export default async function KmStaffReportPage({
                 <h2 className="text-sm font-semibold">По сменам</h2>
                 <p className="text-[11px] text-[var(--aura-muted)]">{stats.shifts.length} см</p>
               </div>
-              <ul className="grid grid-cols-1 divide-y divide-white/6 text-sm sm:grid-cols-2 sm:divide-y-0">
+              <ul className="grid grid-cols-1 text-sm sm:grid-cols-2 xl:grid-cols-1">
                 {stats.shifts.map((s) => (
                   <li
                     key={s.id}
-                    className="border-b border-white/6 px-2.5 py-1.5 sm:border-b sm:px-4 sm:py-2"
+                    className="min-w-0 border-b border-white/6 px-2.5 py-1.5 sm:border-r sm:px-4 sm:py-2 xl:border-r-0"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <HardNavLink
@@ -217,11 +218,11 @@ function Tile({
 }) {
   return (
     <div
-      className={`rounded-xl border border-white/10 bg-[#121110]/85 px-2 py-2 sm:px-3 sm:py-2.5 ${className}`}
+      className={`min-w-0 rounded-xl border border-white/10 bg-[#121110]/85 px-2 py-2 sm:px-3 sm:py-2.5 ${className}`}
     >
       <p className="text-[10px] leading-tight text-[var(--aura-muted)] sm:text-[11px]">{label}</p>
       <p
-        className={`mt-0.5 text-[13px] font-semibold whitespace-nowrap tabular-nums sm:mt-1 sm:text-base md:text-lg ${
+        className={`mt-0.5 max-w-full overflow-hidden text-[13px] font-semibold text-ellipsis whitespace-nowrap tabular-nums sm:mt-1 sm:text-base md:text-lg ${
           accent ? "text-[#f0a65a]" : ""
         }`}
       >

@@ -150,11 +150,11 @@ export default async function MyShiftsPage({
               {stats.items.length === 0 ? (
                 <p className="px-4 py-6 text-sm text-[var(--aura-muted)]">Позиций нет</p>
               ) : (
-                <ul className="grid grid-cols-2 xl:grid-cols-3">
+                <ul className="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-4">
                   {stats.items.map((item) => (
                     <li
                       key={item.label}
-                      className="border-b border-r border-white/6 px-2 py-1.5 sm:px-3 sm:py-2"
+                      className="min-w-0 border-b border-r border-white/6 px-2 py-1.5 sm:px-3 sm:py-2"
                     >
                       <div className="flex items-start justify-between gap-1.5">
                         <span className="min-w-0">
@@ -207,11 +207,11 @@ export default async function MyShiftsPage({
                 <h2 className="text-sm font-semibold">По сменам</h2>
                 <p className="text-[11px] text-[var(--aura-muted)]">{stats.shifts.length} см</p>
               </div>
-              <ul className="grid grid-cols-1 text-sm sm:grid-cols-2">
+              <ul className="grid grid-cols-1 text-sm sm:grid-cols-2 xl:grid-cols-3">
                 {stats.shifts.map((s) => (
                   <li
                     key={s.id}
-                    className="border-b border-white/6 px-2.5 py-1.5 sm:border-r sm:px-4 sm:py-2"
+                    className="min-w-0 border-b border-white/6 px-2.5 py-1.5 sm:border-r sm:px-4 sm:py-2"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-medium">{formatShiftDate(s.shiftDate)}</span>
@@ -288,10 +288,10 @@ function Tile({
   accent?: boolean;
 }) {
   return (
-    <div className="rounded-xl border border-white/10 bg-[#121110]/85 px-2 py-2 sm:px-3 sm:py-2.5">
+    <div className="min-w-0 rounded-xl border border-white/10 bg-[#121110]/85 px-2 py-2 sm:px-3 sm:py-2.5">
       <p className="text-[10px] leading-tight text-[var(--aura-muted)] sm:text-[11px]">{label}</p>
       <p
-        className={`mt-0.5 text-sm font-semibold whitespace-nowrap tabular-nums sm:mt-1 sm:text-base md:text-lg ${
+        className={`mt-0.5 max-w-full overflow-hidden text-sm font-semibold text-ellipsis whitespace-nowrap tabular-nums sm:mt-1 sm:text-base md:text-lg ${
           accent ? "text-[#f0a65a]" : ""
         }`}
       >
