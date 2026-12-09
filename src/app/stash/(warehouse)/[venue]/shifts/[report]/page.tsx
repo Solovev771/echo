@@ -6,11 +6,8 @@ import {
   formatRub,
   formatShiftDate,
 } from "@/stash/shift-parse";
-import {
-  attributeShiftItemsToPerson,
-  formatSharePct,
-  getShiftReport,
-} from "@/stash/shifts";
+import { attributeShiftItemsToPerson, getShiftReport } from "@/stash/shifts";
+import { KmSoldExpand } from "@/components/stash/km-sold-expand";
 import { ShiftDeleteButton } from "@/components/stash/shift-delete-button";
 
 export const dynamic = "force-dynamic";
@@ -84,31 +81,18 @@ export default async function ShiftReportPage({
           </li>
           {km.map((s) => (
             <li key={s.id} className="px-4 py-3">
-              <div className="flex items-center justify-between gap-3">
-                <span>Км · {s.name}</span>
-                <span className="font-semibold tabular-nums text-[#f0a65a]">
-                  {formatRub(s.salaryRub)}
-                </span>
-              </div>
-              {soldPerKm.length > 0 ? (
-                <ul className="mt-2 space-y-1 text-[12px] text-[var(--aura-muted)]">
-                  {soldPerKm.map((item) => (
-                    <li key={item.label} className="flex items-center justify-between gap-3">
-                      <span className="min-w-0 truncate">{item.label}</span>
-                      <span className="shrink-0 tabular-nums">
-                        {item.qty} шт · {formatSharePct(item.share)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
+              <KmSoldExpand
+                name={s.name}
+                salaryLabel={formatRub(s.salaryRub)}
+                items={soldPerKm}
+              />
             </li>
           ))}
         </ul>
         <p className="border-t border-white/8 px-4 py-2.5 text-[11px] text-[var(--aura-muted)]">
           {km.length === 1
-            ? "Один Км: 13% от суммы «Итого кальяны», минимум 5 500 ₽. % — доля позиции в продажах этого Км."
-            : "Двое и больше Км: по 5 500 ₽ каждому. Позиции делятся поровну; % — доля в продажах этого Км."}
+            ? "Один Км: 13% от суммы «Итого кальяны», минимум 5 500 ₽. Нажмите имя — отчёт по позициям (% от его чаш)."
+            : "Двое и больше Км: по 5 500 ₽ каждому. Позиции делятся поровну. Нажмите имя — отчёт по позициям (% от его чаш)."}
         </p>
       </section>
 
