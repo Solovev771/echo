@@ -130,7 +130,7 @@ export function ShiftForm({
                   <p className="mt-2 text-[11px] leading-snug text-[var(--aura-muted)]">
                     {kmStaff.length === 1
                       ? `Один Км: 13% от кальянной кассы (${formatKopecksAsRub(parsed.hookahCashKopecks)}), но не меньше ${formatRub(5500)} → ${formatRub(kmSalaryRub(parsed.hookahCashRub, 1))}. Кнопка ведёт в отчёт Км.`
-                      : `Двое и больше Км: фиксировано ${formatRub(5500)} каждому. Позиции делятся поровну. Кнопка ведёт в отчёт Км.`}
+                      : `Двое и больше Км: фиксировано ${formatRub(5500)} каждому. Продажи в отчёте — полные позиции смены каждому. Кнопка ведёт в отчёт Км.`}
                   </p>
                 </>
               );

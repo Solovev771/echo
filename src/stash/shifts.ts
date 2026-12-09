@@ -404,7 +404,7 @@ export type ShiftStats = {
     shifts: number;
     totalSalaryRub: number;
     avgSalaryRub: number;
-    /** Sold positions attributed to this KM (even split on multi-KM shifts). */
+    /** Sold positions attributed to this KM (full shift qty on multi-KM shifts). */
     items: KmSoldItem[];
   }>;
   items: Array<{ name: string; qty: number; share: number; priceRub: number | null; amountRub: number }>;
@@ -631,8 +631,9 @@ export async function getShiftStats(
 }
 
 /**
- * Personal KM reporting: salary + share of bowls/menu revenue for shifts they worked.
- * When several KM on a shift, bowls and menu amounts are split evenly.
+ * Personal KM reporting: salary + bowls/menu revenue for shifts they worked.
+ * When several KM on a shift, each gets 100% of that shift’s sold bowls/items for reporting
+ * (salary rules unchanged: 5500 each / 13% solo).
  */
 export async function getKmPersonalStats(
   venueId: string,
@@ -689,8 +690,7 @@ export async function getKmPersonalStats(
     if (!me) continue;
 
     const kmOnShift = Math.max(1, kms.length);
-    const share = 1 / kmOnShift;
-    const hookahShare = row.hookahCount * share;
+    const hookahShare = row.hookahCount;
     const splitItems = splitShiftItemsForKm(itemsByReport.get(row.id) ?? [], kmOnShift);
     let menuAmount = 0;
     for (const item of splitItems) {

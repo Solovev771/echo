@@ -21,17 +21,17 @@ export type RawKmSold = {
 };
 
 /**
- * Even-split attribution of shift items onto one KM seat (unrounded qty/amount).
- * Items stay on the report; multi-KM shifts divide each line by km count.
+ * Full-credit attribution of shift items onto one KM seat (unrounded qty/amount).
+ * Multi-KM shifts still give each KM 100% of the shift’s sold lines (no ÷ kmCount).
+ * `kmOnShift` is kept for call-site compatibility; it does not scale qty/amounts.
  */
 export function splitShiftItemsForKm(
   items: Array<{ name: string; qty: number }>,
-  kmOnShift: number,
+  _kmOnShift: number,
 ): RawKmSold[] {
-  const shareFactor = 1 / Math.max(1, kmOnShift);
   const agg = new Map<string, RawKmSold>();
   for (const item of items) {
-    const qtyShare = item.qty * shareFactor;
+    const qtyShare = item.qty;
     if (qtyShare <= 0) continue;
     const resolved = resolveHookahMenu(item.name);
     const label = resolved?.label ?? item.name;
@@ -67,7 +67,7 @@ export function finalizeKmSoldItems(rows: RawKmSold[]): KmSoldItem[] {
 
 /**
  * Attribute shift-level hookah items to one KM when several work the same shift.
- * Bowls/menu split evenly; share % is of that person's attributed bowl sum (→ 100%).
+ * Each KM gets the full sold qty/menu amounts; share % is of that person's bowl sum (→ 100%).
  */
 export function attributeShiftItemsToPerson(
   items: Array<{ name: string; qty: number }>,

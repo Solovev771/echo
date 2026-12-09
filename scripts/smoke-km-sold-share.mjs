@@ -46,11 +46,10 @@ function menuAmountRub(name, qty) {
   return Math.round(price * qty);
 }
 
-function splitShiftItemsForKm(items, kmOnShift) {
-  const shareFactor = 1 / Math.max(1, kmOnShift);
+function splitShiftItemsForKm(items, _kmOnShift) {
   const agg = new Map();
   for (const item of items) {
-    const qtyShare = item.qty * shareFactor;
+    const qtyShare = item.qty;
     if (qtyShare <= 0) continue;
     const resolved = resolveHookahMenu(item.name);
     const label = resolved?.label ?? item.name;
@@ -107,7 +106,7 @@ function assert(cond, msg) {
   assert(almostEq(rows[0].share, 200 / 210), `solo classic share got ${rows[0].share}`);
 }
 
-// Two KM: even split; each person's % still sums to 100
+// Two KM: each gets full sold qty; each person's % still sums to 100
 {
   const rows = finalizeKmSoldItems(
     splitShiftItemsForKm(
@@ -119,12 +118,12 @@ function assert(cond, msg) {
       2,
     ),
   );
-  assert(rows[0].qty === 19, `pair classic half got ${rows[0].qty}`);
-  assert(rows[1].qty === 2, `pair 20% half got ${rows[1].qty}`);
-  assert(rows[2].qty === 1, `pair 30% half got ${rows[2].qty}`);
+  assert(rows[0].qty === 38, `pair classic full got ${rows[0].qty}`);
+  assert(rows[1].qty === 4, `pair 20% full got ${rows[1].qty}`);
+  assert(rows[2].qty === 2, `pair 30% full got ${rows[2].qty}`);
   const shareSum = rows.reduce((s, r) => s + r.share, 0);
   assert(almostEq(shareSum, 1), `pair share sum ${shareSum}`);
-  assert(almostEq(rows[0].share, 19 / 22), `pair classic share ${rows[0].share}`);
+  assert(almostEq(rows[0].share, 38 / 44), `pair classic share ${rows[0].share}`);
 }
 
 console.log("smoke-km-sold-share: ok");

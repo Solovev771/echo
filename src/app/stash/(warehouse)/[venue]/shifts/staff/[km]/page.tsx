@@ -62,8 +62,8 @@ export default async function KmStaffReportPage({
           <div>
             <h1 className="text-2xl font-semibold md:text-3xl">Отчёт · {stats.name}</h1>
             <p className="mt-1 text-sm text-[var(--aura-muted)]">
-              Смены, ЗП и что продал за {monthLabel.toLowerCase()}. На смене вдвоём позиции делятся
-              поровну; % — доля в его чашах.
+              Смены, ЗП и что продал за {monthLabel.toLowerCase()}. На смене вдвоём каждому
+              считаются полные позиции смены; % — доля в его чашах.
             </p>
           </div>
           <HardNavLink

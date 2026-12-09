@@ -76,7 +76,7 @@ export default async function MyShiftsPage({
             <h1 className="text-2xl font-semibold md:text-3xl">Привет, {stats.name}</h1>
             <p className="mt-1 text-sm text-[var(--aura-muted)]">
               Личный кабинет: продажи, смены и ЗП за {monthLabel.toLowerCase()}. Если работали
-              вдвоём — позиции делятся поровну.
+              вдвоём — полные позиции смены каждому.
             </p>
           </div>
           <a
