@@ -21,6 +21,10 @@ export async function GET(_request: Request, { params }: RouteContext<"/stash/ic
   const mark = Math.round(size * (1 - inset * 2) * 0.62);
   const font = await readFile(join(process.cwd(), "assets/fonts/Onest-Bold.ttf"));
 
+  // Full-bleed yellow Dock/PWA mark — black Onest «A» on warm gold (not dark void).
+  const pad = Math.round(size * inset);
+  const glyph = Math.round((size - pad * 2) * 0.58);
+
   return new ImageResponse(
     (
       <div
@@ -30,24 +34,22 @@ export async function GET(_request: Request, { params }: RouteContext<"/stash/ic
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
+          padding: pad,
           background:
-            "radial-gradient(circle at 78% 12%, rgba(232,106,23,0.45), rgba(11,11,11,0) 58%), #0b0b0b",
+            "radial-gradient(circle at 72% 18%, #ffcf5a 0%, #f5b83a 42%, #e89a1c 78%, #e07a14 100%)",
         }}
       >
         <div
           style={{
-            width: mark,
-            height: mark,
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            borderRadius: mark * 0.26,
-            background: "linear-gradient(135deg, #f5a44c 0%, #e86a17 55%, #b85a14 100%)",
-            boxShadow: `0 0 ${Math.round(size * 0.12)}px rgba(232,106,23,0.55)`,
             color: "#0b0b0b",
-            fontSize: Math.round(mark * 0.62),
+            fontSize: glyph || mark,
             fontFamily: "Onest",
             fontWeight: 700,
+            letterSpacing: "-0.04em",
+            lineHeight: 1,
           }}
         >
           A

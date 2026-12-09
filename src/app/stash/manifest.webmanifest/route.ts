@@ -9,8 +9,9 @@ const manifest: MetadataRoute.Manifest = {
   start_url: "/stash",
   scope: "/stash",
   display: "standalone",
-  orientation: "portrait",
-  background_color: "#0b0b0b",
+  orientation: "any",
+  // Splash/install chrome uses yellow mark; in-app UI stays dark via page theme-color.
+  background_color: "#f5b83a",
   theme_color: "#0b0b0b",
   icons: [
     { src: "/stash/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
