@@ -5,49 +5,104 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
   var window: NSWindow!
   var webView: WKWebView!
   private var splash: NSView?
+  private let stashURL = URL(string: "https://www.hpaura.su/stash")!
 
   func applicationDidFinishLaunching(_ notification: Notification) {
+    buildMenu()
     NSApp.setActivationPolicy(.regular)
 
-    let frame = NSRect(x: 0, y: 0, width: 1280, height: 840)
+    let frame = NSRect(x: 120, y: 80, width: 1280, height: 840)
     window = NSWindow(
       contentRect: frame,
-      styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+      styleMask: [.titled, .closable, .miniaturizable, .resizable],
       backing: .buffered,
       defer: false
     )
     window.title = "Аура · Склад"
-    window.titlebarAppearsTransparent = true
-    window.titleVisibility = .visible
     window.backgroundColor = NSColor(calibratedRed: 0.043, green: 0.043, blue: 0.043, alpha: 1)
     window.isReleasedWhenClosed = false
     window.tabbingMode = .disallowed
     window.minSize = NSSize(width: 720, height: 560)
+    window.collectionBehavior = [.fullScreenPrimary, .managed]
+    window.setFrameAutosaveName("AuraSkladMain")
     window.center()
 
     let config = WKWebViewConfiguration()
-    config.preferences.isElementFullscreenEnabled = true
     config.defaultWebpagePreferences.preferredContentMode = .desktop
     config.websiteDataStore = .default()
+    if #available(macOS 12.3, *) {
+      config.preferences.isElementFullscreenEnabled = true
+    }
 
-    webView = WKWebView(frame: frame, configuration: config)
+    webView = WKWebView(frame: window.contentView!.bounds, configuration: config)
+    webView.autoresizingMask = [.width, .height]
     webView.navigationDelegate = self
     webView.allowsBackForwardNavigationGestures = true
-    webView.setValue(false, forKey: "drawsBackground")
-    webView.underPageBackgroundColor = NSColor(calibratedRed: 0.043, green: 0.043, blue: 0.043, alpha: 1)
+    webView.allowsMagnification = true
+    if #available(macOS 12.0, *) {
+      webView.underPageBackgroundColor = NSColor(calibratedRed: 0.043, green: 0.043, blue: 0.043, alpha: 1)
+    }
 
     window.contentView = webView
     installSplash()
 
-    if let url = URL(string: "https://www.hpaura.su/stash") {
-      webView.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 45))
-    }
+    var request = URLRequest(url: stashURL)
+    request.cachePolicy = .reloadIgnoringLocalCacheData
+    request.timeoutInterval = 45
+    webView.load(request)
 
     window.makeKeyAndOrderFront(nil)
+    window.orderFrontRegardless()
     NSApp.activate(ignoringOtherApps: true)
+    // Second nudge — Dock / LaunchServices sometimes activate before the window exists.
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+      self.window.makeKeyAndOrderFront(nil)
+      self.window.orderFrontRegardless()
+      NSApp.activate(ignoringOtherApps: true)
+    }
   }
 
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+  func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+    if !flag {
+      window.makeKeyAndOrderFront(nil)
+      window.orderFrontRegardless()
+    }
+    NSApp.activate(ignoringOtherApps: true)
+    return true
+  }
+
+  private func buildMenu() {
+    let main = NSMenu()
+    let appMenuItem = NSMenuItem()
+    main.addItem(appMenuItem)
+    let appMenu = NSMenu()
+    appMenu.addItem(withTitle: "Скрыть Аура · Склад", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+    appMenu.addItem(NSMenuItem.separator())
+    appMenu.addItem(withTitle: "Выйти", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+    appMenuItem.submenu = appMenu
+
+    let editItem = NSMenuItem()
+    main.addItem(editItem)
+    let edit = NSMenu(title: " Правка")
+    edit.addItem(withTitle: "Вырезать", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+    edit.addItem(withTitle: "Копировать", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+    edit.addItem(withTitle: "Вставить", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+    edit.addItem(withTitle: "Выбрать всё", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+    editItem.submenu = edit
+
+    let viewItem = NSMenuItem()
+    main.addItem(viewItem)
+    let view = NSMenu(title: "Вид")
+    view.addItem(withTitle: "Обновить", action: #selector(reloadPage), keyEquivalent: "r")
+    viewItem.submenu = view
+    NSApp.mainMenu = main
+  }
+
+  @objc private func reloadPage() {
+    webView.reload()
+  }
 
   private func installSplash() {
     guard let content = window.contentView else { return }
@@ -56,41 +111,55 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     splash.wantsLayer = true
     splash.layer?.backgroundColor = NSColor(calibratedRed: 0.043, green: 0.043, blue: 0.043, alpha: 1).cgColor
 
-    let aura = NSTextField(labelWithString: "AURA")
-    aura.font = NSFont.systemFont(ofSize: 34, weight: .semibold)
-    aura.textColor = .white
-    aura.alignment = .center
-    aura.isBezeled = false
-    aura.drawsBackground = false
-    aura.sizeToFit()
+    let badge = NSView(frame: .zero)
+    badge.wantsLayer = true
+    badge.layer?.backgroundColor = NSColor(calibratedRed: 0.961, green: 0.722, blue: 0.227, alpha: 1).cgColor
+    badge.layer?.cornerRadius = 28
+    badge.translatesAutoresizingMaskIntoConstraints = false
 
-    let sub = NSTextField(labelWithString: "Склад")
-    sub.font = NSFont.systemFont(ofSize: 14, weight: .medium)
-    sub.textColor = NSColor(calibratedRed: 0.831, green: 0.471, blue: 0.165, alpha: 1)
-    sub.alignment = .center
-    sub.isBezeled = false
-    sub.drawsBackground = false
-    sub.sizeToFit()
+    let a = NSTextField(labelWithString: "A")
+    a.font = NSFont.systemFont(ofSize: 64, weight: .bold)
+    a.textColor = NSColor(calibratedRed: 0.043, green: 0.043, blue: 0.043, alpha: 1)
+    a.alignment = .center
+    a.translatesAutoresizingMaskIntoConstraints = false
 
-    let stackW = max(aura.frame.width, sub.frame.width)
-    let totalH = aura.frame.height + 8 + sub.frame.height
-    let originX = (content.bounds.width - stackW) / 2
-    let originY = (content.bounds.height - totalH) / 2
-    aura.frame.origin = NSPoint(x: originX + (stackW - aura.frame.width) / 2, y: originY + sub.frame.height + 8)
-    sub.frame.origin = NSPoint(x: originX + (stackW - sub.frame.width) / 2, y: originY)
-    aura.autoresizingMask = [.minXMargin, .maxXMargin, .minYMargin, .maxYMargin]
-    sub.autoresizingMask = [.minXMargin, .maxXMargin, .minYMargin, .maxYMargin]
+    let title = NSTextField(labelWithString: "AURA · Склад")
+    title.font = NSFont.systemFont(ofSize: 18, weight: .semibold)
+    title.textColor = .white
+    title.alignment = .center
+    title.translatesAutoresizingMaskIntoConstraints = false
 
-    splash.addSubview(aura)
-    splash.addSubview(sub)
+    let hint = NSTextField(labelWithString: "Загрузка www.hpaura.su/stash…")
+    hint.font = NSFont.systemFont(ofSize: 13, weight: .regular)
+    hint.textColor = NSColor(calibratedWhite: 0.66, alpha: 1)
+    hint.alignment = .center
+    hint.translatesAutoresizingMaskIntoConstraints = false
+
+    splash.addSubview(badge)
+    badge.addSubview(a)
+    splash.addSubview(title)
+    splash.addSubview(hint)
     content.addSubview(splash)
+
+    NSLayoutConstraint.activate([
+      badge.widthAnchor.constraint(equalToConstant: 112),
+      badge.heightAnchor.constraint(equalToConstant: 112),
+      badge.centerXAnchor.constraint(equalTo: splash.centerXAnchor),
+      badge.centerYAnchor.constraint(equalTo: splash.centerYAnchor, constant: -36),
+      a.centerXAnchor.constraint(equalTo: badge.centerXAnchor),
+      a.centerYAnchor.constraint(equalTo: badge.centerYAnchor, constant: -2),
+      title.topAnchor.constraint(equalTo: badge.bottomAnchor, constant: 20),
+      title.centerXAnchor.constraint(equalTo: splash.centerXAnchor),
+      hint.topAnchor.constraint(equalTo: title.bottomAnchor, constant: 8),
+      hint.centerXAnchor.constraint(equalTo: splash.centerXAnchor),
+    ])
     self.splash = splash
   }
 
   private func dismissSplash() {
     guard let splash else { return }
     NSAnimationContext.runAnimationGroup({ ctx in
-      ctx.duration = 0.28
+      ctx.duration = 0.25
       splash.animator().alphaValue = 0
     }, completionHandler: {
       splash.removeFromSuperview()
@@ -103,6 +172,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     if let title = webView.title, !title.isEmpty {
       window.title = title.components(separatedBy: "|").first?.trimmingCharacters(in: .whitespaces) ?? "Аура · Склад"
     }
+    window.makeKeyAndOrderFront(nil)
+    NSApp.activate(ignoringOtherApps: true)
   }
 
   func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
@@ -115,6 +186,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
 
   private func showFallback(_ message: String) {
     dismissSplash()
+    let safe = message
+      .replacingOccurrences(of: "&", with: "&amp;")
+      .replacingOccurrences(of: "<", with: "&lt;")
+      .replacingOccurrences(of: ">", with: "&gt;")
     let html = """
     <!doctype html><html lang="ru"><head><meta charset="utf-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1"/>
@@ -124,22 +199,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         font-family:ui-sans-serif,system-ui,-apple-system,sans-serif}
       .wrap{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;
         padding:32px 20px;box-sizing:border-box;text-align:center;
-        background:radial-gradient(ellipse 70% 45% at 100% 0%, rgba(232,106,23,.16), transparent 55%),
-                   radial-gradient(ellipse 55% 40% at 0% 100%, rgba(212,120,42,.09), transparent 50%)}
-      .eyebrow{letter-spacing:.28em;text-transform:uppercase;color:#d4782a;font-size:11px;margin:0 0 8px}
-      h1{margin:0 0 8px;font-size:30px;font-weight:650;letter-spacing:.2em}
-      p{margin:0 0 20px;color:#a8a8a8;max-width:28rem;line-height:1.45}
+        background:radial-gradient(ellipse 70% 45% at 100% 0%, rgba(245,184,58,.22), transparent 55%)}
+      .mark{width:88px;height:88px;border-radius:22px;background:linear-gradient(160deg,#ffcf5a,#e89a1c);
+        color:#0b0b0b;font-size:48px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-bottom:18px}
+      h1{margin:0 0 8px;font-size:28px;letter-spacing:.16em}
+      p{margin:0 0 16px;color:#a8a8a8;max-width:28rem;line-height:1.45}
       a{display:inline-block;background:#e86a17;color:#111;text-decoration:none;font-weight:650;
-        border-radius:12px;padding:12px 18px}
+        border-radius:12px;padding:12px 18px;margin:4px}
     </style></head><body><div class="wrap">
-      <p class="eyebrow">HookahPlace</p>
+      <div class="mark">A</div>
       <h1>AURA</h1>
-      <p>Не удалось загрузить склад. Проверьте сеть или откройте в браузере.</p>
-      <p style="font-size:12px;opacity:.7">\(message.replacingOccurrences(of: "<", with: "&lt;"))</p>
-      <a href="https://www.hpaura.su/stash">Открыть www.hpaura.su/stash</a>
+      <p>Не удалось загрузить склад. Проверьте сеть.</p>
+      <p style="font-size:12px;opacity:.7">\(safe)</p>
+      <a href="https://www.hpaura.su/stash">Открыть в браузере</a>
+      <a href="https://www.hpaura.su/stash/login">Страница входа</a>
     </div></body></html>
     """
-    webView.loadHTMLString(html, baseURL: URL(string: "https://www.hpaura.su"))
+    webView.loadHTMLString(html, baseURL: stashURL)
+    window.makeKeyAndOrderFront(nil)
+    NSApp.activate(ignoringOtherApps: true)
   }
 }
 
