@@ -41,19 +41,18 @@ export function KmSoldPositionsGrid({
             className="min-w-0 border-b border-r border-white/6 px-2.5 py-2 sm:px-3 sm:py-2.5"
           >
             <div className="flex items-start justify-between gap-2">
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-medium leading-snug">
-                  {item.name}
-                </span>
-                <span className="mt-0.5 block text-[13px] leading-snug text-[var(--aura-muted)] sm:text-sm">
-                  {item.qty} · {formatSharePct(item.share)}
-                  {item.priceRub != null ? ` · ${formatMoney(item.priceRub)}` : ""}
-                </span>
+              <span className="min-w-0 truncate text-sm font-medium leading-snug" title={item.name}>
+                {item.name}
               </span>
               <span className="shrink-0 text-sm font-semibold whitespace-nowrap tabular-nums text-[#f0a65a]">
                 {amountText}
               </span>
             </div>
+            {/* Full cell width so qty/%/price don’t wrap under a squeezed name column */}
+            <p className="mt-0.5 text-[13px] leading-snug text-[var(--aura-muted)] sm:text-sm">
+              {item.qty} · {formatSharePct(item.share)}
+              {item.priceRub != null ? ` · ${formatMoney(item.priceRub)}` : ""}
+            </p>
             <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/8">
               <div
                 className="h-full rounded-full bg-[#f0a65a]/75"
