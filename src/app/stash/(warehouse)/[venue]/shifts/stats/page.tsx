@@ -34,19 +34,21 @@ export default async function ShiftStatsPage({
   const maxItemQty = Math.max(...stats.items.map((i) => i.qty), 1);
 
   return (
-    <div className="w-full space-y-4 md:space-y-5">
+    <div className="w-full space-y-3 md:space-y-5">
       <header>
         <p className="text-[11px] tracking-[0.28em] text-[#f0a65a] uppercase">{venue.name}</p>
-        <div className="mt-1 flex flex-wrap items-end justify-between gap-3">
+        <div className="mt-1 flex flex-wrap items-end justify-between gap-2">
           <div className="min-w-0">
-            <h1 className="text-2xl font-semibold md:text-3xl">Статистика смен</h1>
-            <p className="mt-1 text-sm text-[var(--aura-muted)]">
-              По отчётам за {monthLabel.toLowerCase()}.
+            <h1 className="text-xl font-semibold leading-tight sm:text-2xl md:text-3xl">
+              Статистика смен
+            </h1>
+            <p className="mt-0.5 text-[12px] text-[var(--aura-muted)] sm:text-sm">
+              {monthLabel}
             </p>
           </div>
           <HardNavLink
             href={`/stash/${slug}/shifts?month=${encodeURIComponent(month)}`}
-            className="stash-hit inline-flex h-11 min-w-[7.5rem] items-center justify-center gap-1.5 rounded-xl border border-white/12 bg-white/5 px-3 text-sm md:h-10"
+            className="stash-hit inline-flex h-11 min-w-[7rem] items-center justify-center gap-1.5 rounded-xl border border-white/12 bg-white/5 px-3 text-sm md:h-10"
           >
             <ClipboardPen className="size-3.5" aria-hidden />
             К отчётам
@@ -54,7 +56,7 @@ export default async function ShiftStatsPage({
         </div>
       </header>
 
-      <div className="sticky top-14 z-20 -mx-4 border-b border-white/8 bg-[#0b0b0b]/92 px-4 py-2 backdrop-blur md:top-0 md:mx-0 md:rounded-xl md:border md:border-white/10 md:px-3">
+      <div className="sticky top-14 z-20 -mx-4 border-b border-white/8 bg-[#0b0b0b]/92 px-4 py-1.5 backdrop-blur md:top-0 md:mx-0 md:rounded-xl md:border md:border-white/10 md:px-3 md:py-2">
         <ShiftMonthTabs
           tabs={monthTabs}
           active={month}
@@ -78,29 +80,29 @@ export default async function ShiftStatsPage({
         </div>
       ) : (
         <>
-          <section className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+          <section className="grid grid-cols-3 gap-1.5 sm:grid-cols-3 lg:grid-cols-6 lg:gap-2">
             <StatTile label="Смен" value={String(stats.shiftCount)} />
-            <StatTile label="Средняя касса" value={money(stats.avgCashRub)} accent />
+            <StatTile label="Ср. касса" value={money(stats.avgCashRub)} accent />
             <StatTile
-              label="Ср. кальянная касса"
+              label="Ср. кальян."
               value={stats.avgHookahCashRub == null ? "—" : money(stats.avgHookahCashRub)}
               accent
             />
             <StatTile
-              label="Ср. цена кальяна"
+              label="Ср. цена"
               value={stats.avgHookahPriceRub == null ? "—" : money(stats.avgHookahPriceRub)}
             />
             <StatTile
-              label="Кальянов всего"
+              label="Кальянов"
               value={stats.totalHookahCount.toLocaleString("ru-RU")}
             />
             <StatTile
-              label="Кальянная касса всего"
+              label="Кал. касса"
               value={formatKopecksAsRub(stats.totalHookahCashKopecks)}
             />
           </section>
 
-          <p className="text-xs text-[var(--aura-muted)]">
+          <p className="hidden text-xs text-[var(--aura-muted)] sm:block">
             Сумма касс {money(stats.totalCashRub)}. Ср. кальянная касса = сумма «Итого кальяны» ÷
             число смен
             {stats.avgHookahCashRub != null ? ` → ${money(stats.avgHookahCashRub)}` : ""}. Ср. цена
@@ -109,13 +111,13 @@ export default async function ShiftStatsPage({
           </p>
 
           <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#121110]/85">
-            <h2 className="border-b border-white/8 px-4 py-3 text-sm font-semibold">
+            <h2 className="border-b border-white/8 px-2.5 py-2 text-sm font-semibold sm:px-4 sm:py-3">
               Зарплата Км
             </h2>
             {stats.km.length === 0 ? (
               <p className="px-4 py-6 text-sm text-[var(--aura-muted)]">Нет данных по мастерам</p>
             ) : (
-              <ul className="grid gap-2 px-3 py-3 sm:grid-cols-2 xl:grid-cols-3">
+              <ul className="grid grid-cols-1 gap-1.5 px-2 py-2 sm:grid-cols-2 sm:gap-2 sm:px-3 sm:py-3 xl:grid-cols-3">
                 {stats.km.map((k) => (
                   <li key={k.name} className="min-w-0">
                     <KmStaffReportButton
@@ -131,36 +133,40 @@ export default async function ShiftStatsPage({
                 ))}
               </ul>
             )}
-            <p className="border-t border-white/8 px-4 py-2.5 text-[11px] text-[var(--aura-muted)]">
-              Кнопка «Открыть отчёт» ведёт на страницу Км: смены, ЗП и что продал. На смене с
-              несколькими Км каждому считаются полные позиции смены; % — доля в его чашах за месяц.
+            <p className="border-t border-white/8 px-2.5 py-1.5 text-[10px] text-[var(--aura-muted)] sm:px-4 sm:py-2.5 sm:text-[11px]">
+              «Отчёт» — смены, ЗП и продажи Км. Несколько Км на смене — полные позиции каждому.
             </p>
           </section>
 
           <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#121110]/85">
-            <h2 className="border-b border-white/8 px-4 py-3 text-sm font-semibold">
+            <h2 className="border-b border-white/8 px-2.5 py-2 text-sm font-semibold sm:px-4 sm:py-3">
               Отданные позиции
             </h2>
             {stats.items.length === 0 ? (
               <p className="px-4 py-6 text-sm text-[var(--aura-muted)]">Позиций в отчётах нет</p>
             ) : (
               <>
-                <ul className="divide-y divide-white/6 text-sm">
+                <ul className="grid grid-cols-2 text-sm xl:grid-cols-3">
                   {stats.items.map((item) => (
-                    <li key={item.name} className="px-4 py-3">
-                      <div className="mb-1.5 flex items-center justify-between gap-3">
+                    <li
+                      key={item.name}
+                      className="border-b border-r border-white/6 px-2 py-1.5 sm:px-3 sm:py-2"
+                    >
+                      <div className="mb-1 flex items-start justify-between gap-1.5">
                         <span className="min-w-0">
-                          <span className="block font-medium">{item.name}</span>
-                          <span className="block text-[11px] text-[var(--aura-muted)]">
-                            {item.qty} шт · {pct(item.share)}
-                            {item.priceRub != null ? ` · меню ${money(item.priceRub)}` : ""}
+                          <span className="block truncate text-[13px] font-medium sm:text-sm">
+                            {item.name}
+                          </span>
+                          <span className="block text-[10px] text-[var(--aura-muted)] sm:text-[11px]">
+                            {item.qty} · {pct(item.share)}
+                            {item.priceRub != null ? ` · ${money(item.priceRub)}` : ""}
                           </span>
                         </span>
-                        <span className="shrink-0 tabular-nums font-medium text-[#f0a65a]">
+                        <span className="shrink-0 whitespace-nowrap tabular-nums font-medium text-[#f0a65a]">
                           {item.amountRub > 0 ? money(item.amountRub) : "—"}
                         </span>
                       </div>
-                      <div className="h-1.5 overflow-hidden rounded-full bg-white/8">
+                      <div className="h-0.5 overflow-hidden rounded-full bg-white/8 sm:h-1">
                         <div
                           className="h-full rounded-full bg-[#f0a65a]/80"
                           style={{ width: `${Math.max(4, (item.qty / maxItemQty) * 100)}%` }}
@@ -170,10 +176,10 @@ export default async function ShiftStatsPage({
                   ))}
                 </ul>
                 {stats.menuRevenueRub > 0 ? (
-                  <p className="border-t border-white/8 px-4 py-2.5 text-[11px] text-[var(--aura-muted)]">
-                    Сумма по меню: {money(stats.menuRevenueRub)}. Цены: классика 2400 · 10% 2160 ·
-                    15% 1920 · 20% 1936 · 30% 1680 · электронная 2400 · грейпфрут 3100 · chef mix
-                    2600 · cigar/perfume mix 3000 · Deus 4000
+                  <p className="border-t border-white/8 px-2.5 py-1.5 text-[10px] text-[var(--aura-muted)] sm:px-4 sm:py-2.5 sm:text-[11px]">
+                    Меню: {money(stats.menuRevenueRub)}. Классика 2400 · 10% 2160 · 15% 1920 · 20%
+                    1936 · 30% 1680 · эл. 2400 · грейпфрут 3100 · chef 2600 · cigar/perfume 3000 ·
+                    Deus 4000
                   </p>
                 ) : null}
               </>
@@ -181,31 +187,39 @@ export default async function ShiftStatsPage({
           </section>
 
           <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#121110]/85">
-            <h2 className="border-b border-white/8 px-4 py-3 text-sm font-semibold">
+            <h2 className="border-b border-white/8 px-2.5 py-2 text-sm font-semibold sm:px-4 sm:py-3">
               Касса по дням недели
             </h2>
-            <p className="border-b border-white/6 px-4 py-2 text-[11px] text-[var(--aura-muted)]">
+            <p className="hidden border-b border-white/6 px-4 py-2 text-[11px] text-[var(--aura-muted)] sm:block">
               Средняя общая касса за смены в этот день · сколько смен учтено
             </p>
-            <ul className="divide-y divide-white/6 text-sm">
+            <ul className="grid grid-cols-2 text-sm sm:grid-cols-1 sm:divide-y sm:divide-white/6 md:grid-cols-2 lg:grid-cols-1">
               {stats.weekdays.map((w) => (
-                <li key={w.weekday} className="px-4 py-3">
-                  <div className="mb-1.5 flex items-center justify-between gap-3">
-                    <span className="capitalize">{w.label}</span>
+                <li
+                  key={w.weekday}
+                  className="border-b border-r border-white/6 px-2 py-1.5 sm:border-r-0 sm:px-4 sm:py-2.5"
+                >
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <span className="capitalize text-[13px] sm:text-sm">{w.label}</span>
                     <span className="text-right tabular-nums">
                       {w.shifts === 0 ? (
                         <span className="text-[var(--aura-muted)]">—</span>
                       ) : (
                         <>
-                          <span className="font-semibold text-[#f0a65a]">{money(w.avgCashRub)}</span>
-                          <span className="ml-2 text-[11px] text-[var(--aura-muted)]">
+                          <span className="font-semibold whitespace-nowrap text-[#f0a65a]">
+                            {money(w.avgCashRub)}
+                          </span>
+                          <span className="ml-1.5 hidden text-[11px] text-[var(--aura-muted)] sm:inline">
                             {w.shifts} см · кальяны ср. {money(w.avgHookahCashRub)}
+                          </span>
+                          <span className="ml-1 text-[10px] text-[var(--aura-muted)] sm:hidden">
+                            {w.shifts} см
                           </span>
                         </>
                       )}
                     </span>
                   </div>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-white/8">
+                  <div className="h-0.5 overflow-hidden rounded-full bg-white/8 sm:h-1.5">
                     <div
                       className="h-full rounded-full bg-white/35"
                       style={{
@@ -233,10 +247,10 @@ function StatTile({
   accent?: boolean;
 }) {
   return (
-    <div className="rounded-xl border border-white/10 bg-[#121110]/85 px-2.5 py-2.5 sm:px-3">
-      <p className="text-[11px] leading-tight text-[var(--aura-muted)]">{label}</p>
+    <div className="rounded-xl border border-white/10 bg-[#121110]/85 px-2 py-2 sm:px-3 sm:py-2.5">
+      <p className="text-[10px] leading-tight text-[var(--aura-muted)] sm:text-[11px]">{label}</p>
       <p
-        className={`mt-1 text-base font-semibold tabular-nums sm:text-lg ${
+        className={`mt-0.5 text-sm font-semibold whitespace-nowrap tabular-nums sm:mt-1 sm:text-base md:text-lg ${
           accent ? "text-[#f0a65a]" : ""
         }`}
       >

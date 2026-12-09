@@ -20,7 +20,7 @@ export function ShiftMonthTabs({
 
   return (
     <nav
-      className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0"
+      className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-0.5 md:mx-0 md:gap-1.5 md:px-0 md:pb-1"
       aria-label="Месяц отчётов"
       role="tablist"
     >
@@ -34,14 +34,14 @@ export function ShiftMonthTabs({
             role="tab"
             aria-selected={selected}
             aria-current={selected ? "page" : undefined}
-            className={`stash-hit flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-transparent px-4 text-sm md:h-9 ${
+            className={`stash-hit flex h-9 shrink-0 items-center gap-1 rounded-full border border-transparent px-3 text-[13px] md:h-9 md:gap-1.5 md:px-4 md:text-sm ${
               selected
                 ? "bg-[var(--aura-amber)]/20 text-[#f0a65a] ring-1 ring-inset ring-[var(--aura-amber)]/40"
                 : "bg-white/5 text-[var(--aura-white)]/75"
             }`}
           >
             <span>{tab.label}</span>
-            <span className="text-xs tabular-nums opacity-70">{tab.count}</span>
+            <span className="text-[11px] tabular-nums opacity-70 md:text-xs">{tab.count}</span>
           </HardNavLink>
         );
       })}
