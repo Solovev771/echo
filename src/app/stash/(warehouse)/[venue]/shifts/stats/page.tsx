@@ -4,8 +4,9 @@ import {
   formatKopecksAsRub,
   formatRub,
 } from "@/stash/shift-parse";
-import { formatMonthLabel, formatSharePct, loadShiftStatsPage } from "@/stash/shifts";
+import { formatMonthLabel, loadShiftStatsPage } from "@/stash/shifts";
 import { HardNavLink } from "@/components/stash/hard-nav-link";
+import { KmSoldPositionsGrid } from "@/components/stash/km-sold-positions-grid";
 import { KmStaffReportButton } from "@/components/stash/km-staff-report-button";
 import { ShiftMonthTabs } from "@/components/stash/shift-month-tabs";
 
@@ -13,10 +14,6 @@ export const dynamic = "force-dynamic";
 
 function money(n: number) {
   return formatRub(Math.round(n));
-}
-
-function pct(share: number) {
-  return formatSharePct(share);
 }
 
 const WEEKDAY_SHORT: Record<string, string> = {
@@ -41,7 +38,6 @@ export default async function ShiftStatsPage({
   const { tabs: monthTabs, month, stats } = await loadShiftStatsPage(venue.id, monthParam);
   const monthLabel = formatMonthLabel(month);
   const maxWeekCash = Math.max(...stats.weekdays.map((w) => w.avgCashRub), 1);
-  const maxItemQty = Math.max(...stats.items.map((i) => i.qty), 1);
 
   return (
     <div className="w-full space-y-3 md:space-y-5">
@@ -156,35 +152,19 @@ export default async function ShiftStatsPage({
               <p className="px-4 py-6 text-sm text-[var(--aura-muted)]">Позиций в отчётах нет</p>
             ) : (
               <>
-                <ul className="grid grid-cols-2 text-sm md:grid-cols-3 2xl:grid-cols-4">
-                  {stats.items.map((item) => (
-                    <li
-                      key={item.name}
-                      className="min-w-0 border-b border-r border-white/6 px-2 py-1.5 sm:px-3 sm:py-2"
-                    >
-                      <div className="mb-1 flex items-start justify-between gap-1.5">
-                        <span className="min-w-0">
-                          <span className="block truncate text-[13px] font-medium sm:text-sm">
-                            {item.name}
-                          </span>
-                          <span className="block text-[10px] text-[var(--aura-muted)] sm:text-[11px]">
-                            {item.qty} · {pct(item.share)}
-                            {item.priceRub != null ? ` · ${money(item.priceRub)}` : ""}
-                          </span>
-                        </span>
-                        <span className="shrink-0 whitespace-nowrap tabular-nums font-medium text-[#f0a65a]">
-                          {item.amountRub > 0 ? money(item.amountRub) : "—"}
-                        </span>
-                      </div>
-                      <div className="h-0.5 overflow-hidden rounded-full bg-white/8 sm:h-1">
-                        <div
-                          className="h-full rounded-full bg-[#f0a65a]/80"
-                          style={{ width: `${Math.max(4, (item.qty / maxItemQty) * 100)}%` }}
-                        />
-                      </div>
-                    </li>
-                  ))}
-                </ul>
+                <KmSoldPositionsGrid
+                  formatMoney={money}
+                  emptyText="Позиций в отчётах нет"
+                  items={stats.items.map((item) => ({
+                    key: item.name,
+                    name: item.name,
+                    qty: item.qty,
+                    share: item.share,
+                    priceRub: item.priceRub,
+                    amountRub: item.amountRub,
+                    amountLabel: item.amountRub > 0 ? money(item.amountRub) : "—",
+                  }))}
+                />
                 {stats.menuRevenueRub > 0 ? (
                   <p className="border-t border-white/8 px-2.5 py-1.5 text-[10px] text-[var(--aura-muted)] sm:px-4 sm:py-2.5 sm:text-[11px]">
                     Меню: {money(stats.menuRevenueRub)}. Классика 2400 · 10% 2160 · 15% 1920 · 20%

@@ -7,12 +7,9 @@ import {
   kmNameFromStaffSlug,
   kmStaffSlug,
 } from "@/stash/shift-parse";
-import {
-  formatMonthLabel,
-  formatSharePct,
-  loadKmStaffPage,
-} from "@/stash/shifts";
+import { formatMonthLabel, loadKmStaffPage } from "@/stash/shifts";
 import { HardNavLink } from "@/components/stash/hard-nav-link";
+import { KmSoldPositionsGrid } from "@/components/stash/km-sold-positions-grid";
 import { ShiftMonthTabs } from "@/components/stash/shift-month-tabs";
 
 export const dynamic = "force-dynamic";
@@ -45,7 +42,6 @@ export default async function KmStaffReportPage({
   const avgSalaryRub =
     stats.shiftCount > 0 ? Math.round(stats.totalSalaryRub / stats.shiftCount) : 0;
   const monthQ = `month=${encodeURIComponent(month)}`;
-  const maxItemQty = Math.max(...stats.items.map((i) => i.qty), 1);
 
   return (
     <div className="w-full space-y-3 md:space-y-5">
@@ -122,41 +118,17 @@ export default async function KmStaffReportPage({
                   {stats.items.length} поз · % от чаш
                 </p>
               </div>
-              {stats.items.length === 0 ? (
-                <p className="px-4 py-6 text-sm text-[var(--aura-muted)]">Позиций нет</p>
-              ) : (
-                <ul className="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-4">
-                  {stats.items.map((item) => (
-                    <li
-                      key={item.label}
-                      className="min-w-0 border-b border-r border-white/6 px-2 py-1.5 sm:px-3 sm:py-2"
-                    >
-                      <div className="flex items-start justify-between gap-1.5">
-                        <span className="min-w-0">
-                          <span className="block truncate text-[13px] font-medium leading-snug sm:text-sm">
-                            {item.label}
-                          </span>
-                          <span className="mt-0.5 block text-[10px] leading-snug text-[var(--aura-muted)] sm:text-[11px]">
-                            {item.qty} · {formatSharePct(item.share)}
-                            {item.priceRub != null ? ` · ${money(item.priceRub)}` : ""}
-                          </span>
-                        </span>
-                        <span className="shrink-0 text-[13px] font-semibold whitespace-nowrap tabular-nums text-[#f0a65a] sm:text-sm">
-                          {money(item.amountRub)}
-                        </span>
-                      </div>
-                      <div className="mt-1 h-0.5 overflow-hidden rounded-full bg-white/8 sm:mt-1.5 sm:h-1">
-                        <div
-                          className="h-full rounded-full bg-[#f0a65a]/75"
-                          style={{
-                            width: `${Math.max(4, (item.qty / maxItemQty) * 100)}%`,
-                          }}
-                        />
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <KmSoldPositionsGrid
+                formatMoney={money}
+                items={stats.items.map((item) => ({
+                  key: item.label,
+                  name: item.label,
+                  qty: item.qty,
+                  share: item.share,
+                  priceRub: item.priceRub,
+                  amountRub: item.amountRub,
+                }))}
+              />
               <p className="border-t border-white/8 px-2.5 py-1.5 text-[10px] text-[var(--aura-muted)] sm:px-4 sm:text-[11px]">
                 Несколько Км на смене — полные позиции каждому. % — доля в чашах Км.
               </p>
