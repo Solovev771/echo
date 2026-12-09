@@ -9,6 +9,7 @@ import {
   kmSalaryRub,
   parseShiftText,
 } from "@/stash/shift-parse";
+import { attributeShiftItemsToPerson, formatSharePct } from "@/stash/shift-attribution";
 import { ErrorText, Field, PrimaryButton, SecondaryButton, inputClass } from "@/components/stash/kit";
 
 const PLACEHOLDER = `Закрытие смены : 28.11.2026
@@ -100,21 +101,36 @@ export function ShiftForm({
           </dl>
           <div className="border-t border-white/8 pt-2">
             <p className="mb-1 text-xs text-[var(--aura-muted)]">Смена · ЗП Км</p>
-            <ul className="space-y-1">
-              {parsed.staff
-                .filter((s) => s.role === "km")
-                .map((s) => (
-                  <li key={s.name} className="flex justify-between gap-2">
-                    <span>Км · {s.name}</span>
-                    <span className="tabular-nums font-medium">{formatRub(s.salaryRub)}</span>
-                  </li>
-                ))}
-            </ul>
-            <p className="mt-2 text-[11px] leading-snug text-[var(--aura-muted)]">
-              {parsed.staff.filter((s) => s.role === "km").length === 1
-                ? `Один Км: 13% от кальянной кассы (${formatKopecksAsRub(parsed.hookahCashKopecks)}), но не меньше ${formatRub(5500)} → ${formatRub(kmSalaryRub(parsed.hookahCashRub, 1))}.`
-                : `Двое и больше Км: фиксировано ${formatRub(5500)} каждому.`}
-            </p>
+            {(() => {
+              const kmStaff = parsed.staff.filter((s) => s.role === "km");
+              const sold = attributeShiftItemsToPerson(parsed.items, kmStaff.length);
+              return (
+                <>
+                  <ul className="space-y-2">
+                    {kmStaff.map((s) => (
+                      <li key={s.name}>
+                        <div className="flex justify-between gap-2">
+                          <span>Км · {s.name}</span>
+                          <span className="tabular-nums font-medium">{formatRub(s.salaryRub)}</span>
+                        </div>
+                        {sold.length > 0 ? (
+                          <p className="mt-0.5 text-[11px] leading-snug text-[var(--aura-muted)]">
+                            {sold
+                              .map((item) => `${item.label} ${item.qty} (${formatSharePct(item.share)})`)
+                              .join(" · ")}
+                          </p>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-2 text-[11px] leading-snug text-[var(--aura-muted)]">
+                    {kmStaff.length === 1
+                      ? `Один Км: 13% от кальянной кассы (${formatKopecksAsRub(parsed.hookahCashKopecks)}), но не меньше ${formatRub(5500)} → ${formatRub(kmSalaryRub(parsed.hookahCashRub, 1))}.`
+                      : `Двое и больше Км: фиксировано ${formatRub(5500)} каждому. Позиции делятся поровну.`}
+                  </p>
+                </>
+              );
+            })()}
           </div>
           {parsed.items.length > 0 ? (
             <div className="border-t border-white/8 pt-2">

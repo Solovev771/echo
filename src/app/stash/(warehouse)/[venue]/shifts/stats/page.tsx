@@ -4,7 +4,7 @@ import {
   formatKopecksAsRub,
   formatRub,
 } from "@/stash/shift-parse";
-import { formatMonthLabel, loadShiftStatsPage } from "@/stash/shifts";
+import { formatMonthLabel, formatSharePct, loadShiftStatsPage } from "@/stash/shifts";
 import { HardNavLink } from "@/components/stash/hard-nav-link";
 import { ShiftMonthTabs } from "@/components/stash/shift-month-tabs";
 
@@ -15,7 +15,7 @@ function money(n: number) {
 }
 
 function pct(share: number) {
-  return `${Math.round(share * 1000) / 10}%`;
+  return formatSharePct(share);
 }
 
 export default async function ShiftStatsPage({
@@ -114,22 +114,45 @@ export default async function ShiftStatsPage({
             ) : (
               <ul className="divide-y divide-white/6 text-sm">
                 {stats.km.map((k) => (
-                  <li key={k.name} className="flex items-center justify-between gap-3 px-4 py-3">
-                    <span className="min-w-0">
-                      <span className="block font-medium">{k.name}</span>
-                      <span className="block text-[11px] text-[var(--aura-muted)]">
-                        {k.shifts}{" "}
-                        {k.shifts === 1 ? "смена" : k.shifts < 5 ? "смены" : "смен"} · ср.{" "}
-                        {money(k.avgSalaryRub)}
+                  <li key={k.name} className="px-4 py-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="min-w-0">
+                        <span className="block font-medium">{k.name}</span>
+                        <span className="block text-[11px] text-[var(--aura-muted)]">
+                          {k.shifts}{" "}
+                          {k.shifts === 1 ? "смена" : k.shifts < 5 ? "смены" : "смен"} · ср.{" "}
+                          {money(k.avgSalaryRub)}
+                        </span>
                       </span>
-                    </span>
-                    <span className="shrink-0 text-right font-semibold tabular-nums text-[#f0a65a]">
-                      {money(k.totalSalaryRub)}
-                    </span>
+                      <span className="shrink-0 text-right font-semibold tabular-nums text-[#f0a65a]">
+                        {money(k.totalSalaryRub)}
+                      </span>
+                    </div>
+                    {k.items.length > 0 ? (
+                      <ul className="mt-2 space-y-1 text-[12px] text-[var(--aura-muted)]">
+                        {k.items.map((item) => (
+                          <li
+                            key={item.label}
+                            className="flex items-center justify-between gap-3"
+                          >
+                            <span className="min-w-0 truncate">{item.label}</span>
+                            <span className="shrink-0 tabular-nums">
+                              {item.qty} шт · {pct(item.share)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="mt-2 text-[11px] text-[var(--aura-muted)]">Позиций нет</p>
+                    )}
                   </li>
                 ))}
               </ul>
             )}
+            <p className="border-t border-white/8 px-4 py-2.5 text-[11px] text-[var(--aura-muted)]">
+              На смене с несколькими Км позиции делятся поровну. % — доля позиции в продажах
+              этого мастера за месяц (сумма по его чашам = 100%).
+            </p>
           </section>
 
           <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#121110]/85">

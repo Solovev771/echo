@@ -1,9 +1,23 @@
 import { and, desc, eq, gte, inArray, lt, type SQL } from "drizzle-orm";
 import { db, raw } from "./db";
 import { id } from "./ids";
-import { menuAmountRub, menuPriceRub, resolveHookahMenu } from "./hookah-menu";
+import { menuAmountRub, menuPriceRub } from "./hookah-menu";
+import {
+  finalizeKmSoldItems,
+  splitShiftItemsForKm,
+  type KmSoldItem,
+  type RawKmSold,
+} from "./shift-attribution";
 import { normalizeKmName, parseShiftText, type ParsedShift } from "./shift-parse";
 import { shiftHookahItems, shiftReports, shiftStaff } from "./schema";
+
+export type { KmSoldItem } from "./shift-attribution";
+export {
+  attributeShiftItemsToPerson,
+  finalizeKmSoldItems,
+  formatSharePct,
+  splitShiftItemsForKm,
+} from "./shift-attribution";
 
 /** List/stats never need the pasted closing-shift blob — skip it on every month switch. */
 const SHIFT_LIST_COLUMNS = {
@@ -374,6 +388,8 @@ export type ShiftStats = {
     shifts: number;
     totalSalaryRub: number;
     avgSalaryRub: number;
+    /** Sold positions attributed to this KM (even split on multi-KM shifts). */
+    items: KmSoldItem[];
   }>;
   items: Array<{ name: string; qty: number; share: number; priceRub: number | null; amountRub: number }>;
   menuRevenueRub: number;
@@ -397,6 +413,7 @@ export type KmPersonalStats = {
     name: string;
     label: string;
     qty: number;
+    share: number;
     priceRub: number | null;
     amountRub: number;
   }>;
@@ -407,6 +424,8 @@ export type KmPersonalStats = {
     hookahShare: number;
     menuAmountRub: number;
     kmOnShift: number;
+    /** Top attributed positions for a compact per-shift line. */
+    topItems: Array<{ label: string; qty: number }>;
   }>;
 };
 
@@ -447,21 +466,61 @@ export async function getShiftStats(
   const [staff, items] = await Promise.all([
     db().query.shiftStaff.findMany({
       where: and(inArray(shiftStaff.reportId, ids), eq(shiftStaff.role, "km")),
-      columns: { name: true, salaryRub: true },
+      columns: { reportId: true, name: true, salaryRub: true },
     }),
     db().query.shiftHookahItems.findMany({
       where: inArray(shiftHookahItems.reportId, ids),
-      columns: { name: true, qty: true },
+      columns: { reportId: true, name: true, qty: true },
     }),
   ]);
 
-  const kmMap = new Map<string, { shifts: number; totalSalaryRub: number }>();
+  const kmByReport = new Map<string, Array<{ name: string; salaryRub: number }>>();
   for (const s of staff) {
-    const key = normalizeKmName(s.name);
-    const cur = kmMap.get(key) ?? { shifts: 0, totalSalaryRub: 0 };
-    cur.shifts += 1;
-    cur.totalSalaryRub += s.salaryRub;
-    kmMap.set(key, cur);
+    const list = kmByReport.get(s.reportId) ?? [];
+    list.push({ name: s.name, salaryRub: s.salaryRub });
+    kmByReport.set(s.reportId, list);
+  }
+  const itemsByReport = new Map<string, Array<{ name: string; qty: number }>>();
+  for (const item of items) {
+    const list = itemsByReport.get(item.reportId) ?? [];
+    list.push({ name: item.name, qty: item.qty });
+    itemsByReport.set(item.reportId, list);
+  }
+
+  type KmAgg = {
+    shifts: number;
+    totalSalaryRub: number;
+    itemQty: Map<string, { label: string; qty: number; priceRub: number | null; amountRub: number }>;
+  };
+  const kmMap = new Map<string, KmAgg>();
+  for (const reportId of ids) {
+    const kms = kmByReport.get(reportId) ?? [];
+    if (kms.length === 0) continue;
+    const attributed = splitShiftItemsForKm(itemsByReport.get(reportId) ?? [], kms.length);
+    for (const s of kms) {
+      const key = normalizeKmName(s.name);
+      const cur = kmMap.get(key) ?? {
+        shifts: 0,
+        totalSalaryRub: 0,
+        itemQty: new Map(),
+      };
+      cur.shifts += 1;
+      cur.totalSalaryRub += s.salaryRub;
+      for (const item of attributed) {
+        const ikey = item.label.toLowerCase();
+        const prev = cur.itemQty.get(ikey) ?? {
+          label: item.label,
+          qty: 0,
+          priceRub: item.priceRub,
+          amountRub: 0,
+        };
+        prev.qty += item.qty;
+        prev.amountRub += item.amountRub;
+        if (prev.priceRub == null && item.priceRub != null) prev.priceRub = item.priceRub;
+        cur.itemQty.set(ikey, prev);
+      }
+      kmMap.set(key, cur);
+    }
   }
 
   const itemMap = new Map<string, number>();
@@ -505,6 +564,7 @@ export async function getShiftStats(
       shifts: v.shifts,
       totalSalaryRub: v.totalSalaryRub,
       avgSalaryRub: Math.round(v.totalSalaryRub / Math.max(1, v.shifts)),
+      items: finalizeKmSoldItems([...v.itemQty.values()]),
     }))
     .sort((a, b) => b.totalSalaryRub - a.totalSalaryRub);
 
@@ -598,7 +658,7 @@ export async function getKmPersonalStats(
     itemsByReport.set(item.reportId, list);
   }
 
-  const itemAgg = new Map<string, { label: string; qty: number; priceRub: number | null; amountRub: number }>();
+  const itemAgg = new Map<string, RawKmSold>();
   const shiftRows: KmPersonalStats["shifts"] = [];
   let totalSalaryRub = 0;
   let totalHookahs = 0;
@@ -613,25 +673,24 @@ export async function getKmPersonalStats(
     const kmOnShift = Math.max(1, kms.length);
     const share = 1 / kmOnShift;
     const hookahShare = row.hookahCount * share;
+    const splitItems = splitShiftItemsForKm(itemsByReport.get(row.id) ?? [], kmOnShift);
     let menuAmount = 0;
-    for (const item of itemsByReport.get(row.id) ?? []) {
-      const qtyShare = item.qty * share;
-      const amount = menuAmountRub(item.name, qtyShare);
-      menuAmount += amount;
-      const resolved = resolveHookahMenu(item.name);
-      const label = resolved?.label ?? item.name;
-      const key = label.toLowerCase();
+    for (const item of splitItems) {
+      menuAmount += item.amountRub;
+      const key = item.label.toLowerCase();
       const cur = itemAgg.get(key) ?? {
-        label,
+        label: item.label,
         qty: 0,
-        priceRub: resolved?.priceRub ?? menuPriceRub(item.name),
+        priceRub: item.priceRub,
         amountRub: 0,
       };
-      cur.qty += qtyShare;
-      cur.amountRub += amount;
+      cur.qty += item.qty;
+      cur.amountRub += item.amountRub;
+      if (cur.priceRub == null && item.priceRub != null) cur.priceRub = item.priceRub;
       itemAgg.set(key, cur);
     }
 
+    const finalized = finalizeKmSoldItems(splitItems);
     totalSalaryRub += me.salaryRub;
     totalHookahs += hookahShare;
     totalMenuAmountRub += menuAmount;
@@ -642,6 +701,10 @@ export async function getKmPersonalStats(
       hookahShare,
       menuAmountRub: Math.round(menuAmount),
       kmOnShift,
+      topItems: finalized.slice(0, 3).map((item) => ({
+        label: item.label,
+        qty: item.qty,
+      })),
     });
   }
 
@@ -651,15 +714,7 @@ export async function getKmPersonalStats(
     totalSalaryRub,
     totalHookahs: Math.round(totalHookahs * 10) / 10,
     totalMenuAmountRub: Math.round(totalMenuAmountRub),
-    items: [...itemAgg.values()]
-      .map((row) => ({
-        name: row.label,
-        label: row.label,
-        qty: Math.round(row.qty * 10) / 10,
-        priceRub: row.priceRub,
-        amountRub: Math.round(row.amountRub),
-      }))
-      .sort((a, b) => b.qty - a.qty),
+    items: finalizeKmSoldItems([...itemAgg.values()]),
     shifts: shiftRows,
   };
 }

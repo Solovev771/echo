@@ -3,7 +3,7 @@ import { ChangePasswordForm } from "@/components/stash/change-password-form";
 import { listVenuesForUser, requireUser } from "@/stash/access";
 import { HOOKAH_MENU } from "@/stash/hookah-menu";
 import { formatRub, formatShiftDate } from "@/stash/shift-parse";
-import { getKmPersonalStats } from "@/stash/shifts";
+import { formatSharePct, getKmPersonalStats } from "@/stash/shifts";
 
 export const dynamic = "force-dynamic";
 
@@ -87,7 +87,7 @@ export default async function MyShiftsPage() {
                     <span className="min-w-0">
                       <span className="block font-medium">{item.label}</span>
                       <span className="block text-[11px] text-[var(--aura-muted)]">
-                        {item.qty} шт
+                        {item.qty} шт · {formatSharePct(item.share)}
                         {item.priceRub != null ? ` · ${money(item.priceRub)}/шт` : " · цена не в меню"}
                       </span>
                     </span>
@@ -115,6 +115,13 @@ export default async function MyShiftsPage() {
                     {s.hookahShare} кал · меню {money(s.menuAmountRub)}
                     {s.kmOnShift > 1 ? ` · в смене ${s.kmOnShift} Км` : ""}
                   </p>
+                  {s.topItems.length > 0 ? (
+                    <p className="mt-0.5 text-[11px] text-[var(--aura-muted)]">
+                      {s.topItems
+                        .map((item) => `${item.label} ${item.qty}`)
+                        .join(" · ")}
+                    </p>
+                  ) : null}
                 </li>
               ))}
             </ul>
