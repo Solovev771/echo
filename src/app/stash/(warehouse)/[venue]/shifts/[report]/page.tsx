@@ -6,8 +6,9 @@ import {
   formatRub,
   formatShiftDate,
 } from "@/stash/shift-parse";
-import { attributeShiftItemsToPerson, getShiftReport } from "@/stash/shifts";
+import { attributeShiftItemsToPerson, getShiftReport, monthKeyFromShiftDate } from "@/stash/shifts";
 import { KmSoldExpand } from "@/components/stash/km-sold-expand";
+import { KmStaffReportButton } from "@/components/stash/km-staff-report-button";
 import { ShiftDeleteButton } from "@/components/stash/shift-delete-button";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +28,7 @@ export default async function ShiftReportPage({
     row.items.map((item) => ({ name: item.name, qty: item.qty })),
     km.length,
   );
+  const month = monthKeyFromShiftDate(row.shiftDate);
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
@@ -80,19 +82,21 @@ export default async function ShiftReportPage({
             <span className="text-[var(--aura-muted)]">—</span>
           </li>
           {km.map((s) => (
-            <li key={s.id} className="px-4 py-3">
-              <KmSoldExpand
+            <li key={s.id} className="space-y-2 px-3 py-3">
+              <KmStaffReportButton
+                venueSlug={slug}
                 name={s.name}
                 salaryLabel={formatRub(s.salaryRub)}
-                items={soldPerKm}
+                month={month}
               />
+              {soldPerKm.length > 0 ? <KmSoldExpand items={soldPerKm} /> : null}
             </li>
           ))}
         </ul>
         <p className="border-t border-white/8 px-4 py-2.5 text-[11px] text-[var(--aura-muted)]">
           {km.length === 1
-            ? "Один Км: 13% от суммы «Итого кальяны», минимум 5 500 ₽. Нажмите имя — отчёт по позициям (% от его чаш)."
-            : "Двое и больше Км: по 5 500 ₽ каждому. Позиции делятся поровну. Нажмите имя — отчёт по позициям (% от его чаш)."}
+            ? "Один Км: 13% от суммы «Итого кальяны», минимум 5 500 ₽. Кнопка «Открыть отчёт» — полная отчётность Км."
+            : "Двое и больше Км: по 5 500 ₽ каждому. Позиции делятся поровну. Кнопка «Открыть отчёт» — полная отчётность Км."}
         </p>
       </section>
 

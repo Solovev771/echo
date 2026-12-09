@@ -10,7 +10,7 @@ import {
   parseShiftText,
 } from "@/stash/shift-parse";
 import { attributeShiftItemsToPerson } from "@/stash/shift-attribution";
-import { KmSoldExpand } from "@/components/stash/km-sold-expand";
+import { KmStaffReportButton } from "@/components/stash/km-staff-report-button";
 import { ErrorText, Field, PrimaryButton, SecondaryButton, inputClass } from "@/components/stash/kit";
 
 const PLACEHOLDER = `Закрытие смены : 28.11.2026
@@ -110,18 +110,27 @@ export function ShiftForm({
                   <ul className="space-y-2">
                     {kmStaff.map((s) => (
                       <li key={s.name}>
-                        <KmSoldExpand
+                        <KmStaffReportButton
+                          venueSlug={venueSlug}
                           name={s.name}
                           salaryLabel={formatRub(s.salaryRub)}
-                          items={sold}
+                          month={parsed.shiftDate.slice(0, 7)}
                         />
+                        {sold.length > 0 ? (
+                          <p className="mt-1 text-[11px] leading-snug text-[var(--aura-muted)]">
+                            На смене:{" "}
+                            {sold
+                              .map((item) => `${item.label} ${item.qty}`)
+                              .join(" · ")}
+                          </p>
+                        ) : null}
                       </li>
                     ))}
                   </ul>
                   <p className="mt-2 text-[11px] leading-snug text-[var(--aura-muted)]">
                     {kmStaff.length === 1
-                      ? `Один Км: 13% от кальянной кассы (${formatKopecksAsRub(parsed.hookahCashKopecks)}), но не меньше ${formatRub(5500)} → ${formatRub(kmSalaryRub(parsed.hookahCashRub, 1))}. Нажмите имя — что продал.`
-                      : `Двое и больше Км: фиксировано ${formatRub(5500)} каждому. Позиции делятся поровну. Нажмите имя — что продал.`}
+                      ? `Один Км: 13% от кальянной кассы (${formatKopecksAsRub(parsed.hookahCashKopecks)}), но не меньше ${formatRub(5500)} → ${formatRub(kmSalaryRub(parsed.hookahCashRub, 1))}. Кнопка ведёт в отчёт Км.`
+                      : `Двое и больше Км: фиксировано ${formatRub(5500)} каждому. Позиции делятся поровну. Кнопка ведёт в отчёт Км.`}
                   </p>
                 </>
               );

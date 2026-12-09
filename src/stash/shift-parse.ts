@@ -45,6 +45,39 @@ export function normalizeKmName(raw: string): string {
   return KM_NAME_ALIASES[key] ?? trimmed;
 }
 
+/** Stable URL segment for admin KM report pages (latin for known masters). */
+const KM_STAFF_SLUGS: Record<string, string> = {
+  даниил: "daniil",
+  михаил: "mihail",
+  егор: "egor",
+  александр: "aleksandr",
+  саша: "aleksandr",
+};
+
+const KM_STAFF_SLUG_NAMES: Record<string, string> = {
+  daniil: "Даниил",
+  mihail: "Михаил",
+  egor: "Егор",
+  aleksandr: "Александр",
+};
+
+/** Path segment for `/stash/{venue}/shifts/staff/{slug}`. */
+export function kmStaffSlug(name: string): string {
+  const normalized = normalizeKmName(name);
+  const key = normalized.toLowerCase();
+  if (KM_STAFF_SLUGS[key]) return KM_STAFF_SLUGS[key];
+  return encodeURIComponent(normalized);
+}
+
+/** Resolve staff route param back to a display/canonical KM name. */
+export function kmNameFromStaffSlug(slugRaw: string): string {
+  const slug = decodeURIComponent(slugRaw || "").trim();
+  if (!slug) return "";
+  const fromLatin = KM_STAFF_SLUG_NAMES[slug.toLowerCase()];
+  if (fromLatin) return fromLatin;
+  return normalizeKmName(slug);
+}
+
 /** «210520» or «97 323,09» → number */
 export function parseRuNumber(raw: string): number {
   const cleaned = raw

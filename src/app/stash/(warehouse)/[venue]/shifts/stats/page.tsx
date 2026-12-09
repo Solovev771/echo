@@ -6,7 +6,7 @@ import {
 } from "@/stash/shift-parse";
 import { formatMonthLabel, formatSharePct, loadShiftStatsPage } from "@/stash/shifts";
 import { HardNavLink } from "@/components/stash/hard-nav-link";
-import { KmSoldExpand } from "@/components/stash/km-sold-expand";
+import { KmStaffReportButton } from "@/components/stash/km-staff-report-button";
 import { ShiftMonthTabs } from "@/components/stash/shift-month-tabs";
 
 export const dynamic = "force-dynamic";
@@ -113,25 +113,25 @@ export default async function ShiftStatsPage({
             {stats.km.length === 0 ? (
               <p className="px-4 py-6 text-sm text-[var(--aura-muted)]">Нет данных по мастерам</p>
             ) : (
-              <ul className="divide-y divide-white/6 text-sm">
+              <ul className="space-y-2 px-3 py-3">
                 {stats.km.map((k) => (
-                  <li key={k.name} className="px-4 py-3">
-                    <KmSoldExpand
+                  <li key={k.name}>
+                    <KmStaffReportButton
+                      venueSlug={slug}
                       name={k.name}
-                      rolePrefix="Км"
                       salaryLabel={money(k.totalSalaryRub)}
                       subtitle={`${k.shifts} ${
                         k.shifts === 1 ? "смена" : k.shifts < 5 ? "смены" : "смен"
                       } · ср. ${money(k.avgSalaryRub)}`}
-                      items={k.items}
+                      month={month}
                     />
                   </li>
                 ))}
               </ul>
             )}
             <p className="border-t border-white/8 px-4 py-2.5 text-[11px] text-[var(--aura-muted)]">
-              Нажмите имя Км — отчёт «что продал». На смене с несколькими Км позиции делятся
-              поровну. % — доля в продажах этого мастера за месяц (его чаши = 100%).
+              Кнопка «Открыть отчёт» ведёт на страницу Км: смены, ЗП и что продал. На смене с
+              несколькими Км позиции делятся поровну; % — доля в его чашах за месяц.
             </p>
           </section>
 

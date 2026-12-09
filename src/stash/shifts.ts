@@ -192,6 +192,22 @@ export async function loadShiftStatsPage(
   return { tabs, month, stats };
 }
 
+export async function loadKmStaffPage(
+  venueId: string,
+  kmNameRaw: string,
+  monthParam?: string | null,
+): Promise<{ tabs: ShiftMonthTab[]; month: string; stats: KmPersonalStats }> {
+  const guess = guessShiftMonth(monthParam);
+  const [tabs, guessedStats] = await Promise.all([
+    listShiftMonthTabs(venueId),
+    getKmPersonalStats(venueId, kmNameRaw, { month: guess }),
+  ]);
+  const month = resolveShiftMonth(monthParam, tabs);
+  if (month === guess) return { tabs, month, stats: guessedStats };
+  const stats = await getKmPersonalStats(venueId, kmNameRaw, { month });
+  return { tabs, month, stats };
+}
+
 export async function listShiftReports(
   venueId: string,
   options: { month?: string | null; limit?: number } = {},
@@ -621,10 +637,12 @@ export async function getShiftStats(
 export async function getKmPersonalStats(
   venueId: string,
   kmNameRaw: string,
+  options: { month?: string | null } = {},
 ): Promise<KmPersonalStats> {
   const kmName = normalizeKmName(kmNameRaw);
+  const month = parseMonthKey(options.month);
   const rows = await db().query.shiftReports.findMany({
-    where: eq(shiftReports.venueId, venueId),
+    where: venueMonthWhere(venueId, month),
     orderBy: [desc(shiftReports.shiftDate), desc(shiftReports.createdAt)],
   });
   if (rows.length === 0) {
