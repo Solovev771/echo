@@ -34,7 +34,7 @@ export default async function ShiftStatsPage({
   const maxItemQty = Math.max(...stats.items.map((i) => i.qty), 1);
 
   return (
-    <div className="w-full max-w-5xl space-y-4 md:space-y-5">
+    <div className="w-full space-y-4 md:space-y-5">
       <header>
         <p className="text-[11px] tracking-[0.28em] text-[#f0a65a] uppercase">{venue.name}</p>
         <div className="mt-1 flex flex-wrap items-end justify-between gap-3">

@@ -48,7 +48,7 @@ export default async function KmStaffReportPage({
   const maxItemQty = Math.max(...stats.items.map((i) => i.qty), 1);
 
   return (
-    <div className="w-full max-w-5xl space-y-4 md:space-y-5">
+    <div className="w-full space-y-4 md:space-y-5">
       <header className="space-y-2">
         <p className="text-[11px] tracking-[0.28em] text-[#f0a65a] uppercase">{venue.name}</p>
         <p className="text-sm">

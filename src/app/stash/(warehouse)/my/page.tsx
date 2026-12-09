@@ -44,7 +44,7 @@ export default async function MyShiftsPage({
   const venue = venues[0];
   if (!venue) {
     return (
-      <div className="w-full max-w-5xl space-y-4 px-1 py-6">
+      <div className="w-full space-y-4 px-1 py-6">
         <h1 className="text-2xl font-semibold">Моя отчётность</h1>
         <p className="text-sm text-[var(--aura-muted)]">
           Нет доступа к точке. Напишите админу — вас добавят на Широкую.
@@ -69,7 +69,7 @@ export default async function MyShiftsPage({
   const maxItemQty = Math.max(...stats.items.map((i) => i.qty), 1);
 
   return (
-    <div className="w-full max-w-5xl space-y-4 md:space-y-5">
+    <div className="w-full space-y-4 md:space-y-5">
       <header>
         <p className="text-[11px] tracking-[0.28em] text-[#f0a65a] uppercase">{venue.name}</p>
         <div className="mt-1 flex flex-wrap items-end justify-between gap-3">
