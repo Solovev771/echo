@@ -34,11 +34,11 @@ export default async function ShiftStatsPage({
   const maxItemQty = Math.max(...stats.items.map((i) => i.qty), 1);
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="w-full max-w-5xl space-y-4 md:space-y-5">
       <header>
         <p className="text-[11px] tracking-[0.28em] text-[#f0a65a] uppercase">{venue.name}</p>
         <div className="mt-1 flex flex-wrap items-end justify-between gap-3">
-          <div>
+          <div className="min-w-0">
             <h1 className="text-2xl font-semibold md:text-3xl">Статистика смен</h1>
             <p className="mt-1 text-sm text-[var(--aura-muted)]">
               По отчётам за {monthLabel.toLowerCase()}.
@@ -46,7 +46,7 @@ export default async function ShiftStatsPage({
           </div>
           <HardNavLink
             href={`/stash/${slug}/shifts?month=${encodeURIComponent(month)}`}
-            className="stash-hit inline-flex h-10 items-center gap-1.5 rounded-xl border border-white/12 bg-white/5 px-3 text-sm"
+            className="stash-hit inline-flex h-11 min-w-[7.5rem] items-center justify-center gap-1.5 rounded-xl border border-white/12 bg-white/5 px-3 text-sm md:h-10"
           >
             <ClipboardPen className="size-3.5" aria-hidden />
             К отчётам
@@ -54,11 +54,13 @@ export default async function ShiftStatsPage({
         </div>
       </header>
 
-      <ShiftMonthTabs
-        tabs={monthTabs}
-        active={month}
-        basePath={`/stash/${slug}/shifts/stats`}
-      />
+      <div className="sticky top-14 z-20 -mx-4 border-b border-white/8 bg-[#0b0b0b]/92 px-4 py-2 backdrop-blur md:top-0 md:mx-0 md:rounded-xl md:border md:border-white/10 md:px-3">
+        <ShiftMonthTabs
+          tabs={monthTabs}
+          active={month}
+          basePath={`/stash/${slug}/shifts/stats`}
+        />
+      </div>
 
       {stats.shiftCount === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-2xl border border-white/10 bg-[#121110]/85 px-6 py-10 text-center">
@@ -76,7 +78,7 @@ export default async function ShiftStatsPage({
         </div>
       ) : (
         <>
-          <section className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <section className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
             <StatTile label="Смен" value={String(stats.shiftCount)} />
             <StatTile label="Средняя касса" value={money(stats.avgCashRub)} accent />
             <StatTile
@@ -113,9 +115,9 @@ export default async function ShiftStatsPage({
             {stats.km.length === 0 ? (
               <p className="px-4 py-6 text-sm text-[var(--aura-muted)]">Нет данных по мастерам</p>
             ) : (
-              <ul className="space-y-2 px-3 py-3">
+              <ul className="grid gap-2 px-3 py-3 sm:grid-cols-2 xl:grid-cols-3">
                 {stats.km.map((k) => (
-                  <li key={k.name}>
+                  <li key={k.name} className="min-w-0">
                     <KmStaffReportButton
                       venueSlug={slug}
                       name={k.name}
@@ -231,10 +233,12 @@ function StatTile({
   accent?: boolean;
 }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-[#121110]/85 px-3 py-3">
-      <p className="text-[11px] text-[var(--aura-muted)]">{label}</p>
+    <div className="rounded-xl border border-white/10 bg-[#121110]/85 px-2.5 py-2.5 sm:px-3">
+      <p className="text-[11px] leading-tight text-[var(--aura-muted)]">{label}</p>
       <p
-        className={`mt-1 text-lg font-semibold tabular-nums ${accent ? "text-[#f0a65a]" : ""}`}
+        className={`mt-1 text-base font-semibold tabular-nums sm:text-lg ${
+          accent ? "text-[#f0a65a]" : ""
+        }`}
       >
         {value}
       </p>

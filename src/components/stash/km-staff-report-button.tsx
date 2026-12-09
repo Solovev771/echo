@@ -25,7 +25,7 @@ export function KmStaffReportButton({
   return (
     <HardNavLink
       href={href}
-      className="stash-hit flex w-full items-center gap-3 rounded-xl border border-[var(--aura-amber)]/45 bg-[var(--aura-amber)]/12 px-3 py-3 text-left text-sm text-[#f0a65a] transition hover:bg-[var(--aura-amber)]/18"
+      className="stash-hit flex min-h-14 w-full items-center gap-3 rounded-xl border border-[var(--aura-amber)]/45 bg-[var(--aura-amber)]/12 px-3 py-2.5 text-left text-sm text-[#f0a65a] transition hover:bg-[var(--aura-amber)]/18"
     >
       <span className="min-w-0 flex-1">
         <span className="block font-semibold text-[#f0a65a]">Км · {name}</span>
