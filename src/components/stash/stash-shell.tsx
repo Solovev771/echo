@@ -196,7 +196,7 @@ export function StashShell({
             <NavGroup title="Управление">
               {isStaff ? (
                 <SideLink
-                  href="/stash/my"
+                  href="/stash/my?tab=sales"
                   label="Моя отчётность"
                   icon={ClipboardPen}
                   active={pathname === "/stash/my"}
@@ -386,10 +386,10 @@ export function StashShell({
                 />
                 {isStaff ? (
                   <SheetLink
-                    href="/stash/my"
+                    href="/stash/my?tab=sales"
                     icon={ClipboardPen}
                     label="Моя отчётность"
-                    hint="Смены, кальяны, ЗП"
+                    hint="Продажи, смены, ЗП"
                   />
                 ) : (
                   <SheetLink
