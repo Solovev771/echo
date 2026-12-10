@@ -82,7 +82,7 @@ export default async function KmStaffReportPage({
         shifts={stats.shifts}
         variant="admin"
         personName={stats.name}
-        shiftHref={(id) => `/stash/${slug}/shifts/${id}`}
+        shiftBasePath={`/stash/${slug}/shifts`}
       />
     </div>
   );

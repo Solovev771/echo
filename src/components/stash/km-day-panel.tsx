@@ -84,15 +84,25 @@ type Props = {
   month: string;
   monthLabel: string;
   shifts: KmDayShift[];
-  /** Admin staff report links each shift date to the report page. */
-  shiftHref?: (shiftId: string) => string;
+  /**
+   * Admin staff report: prefix for per-shift links (`{shiftBasePath}/{id}`).
+   * Must be a string — server components cannot pass functions into client trees.
+   */
+  shiftBasePath?: string;
   /** Layout variant: personal cabinet vs admin staff report. */
   variant: "my-sales" | "my-shifts" | "admin";
   /** Shown in empty state (admin: KM name). */
   personName?: string;
 };
 
-export function KmDayPanel({ month, monthLabel, shifts, shiftHref, variant, personName }: Props) {
+export function KmDayPanel({
+  month,
+  monthLabel,
+  shifts,
+  shiftBasePath,
+  variant,
+  personName,
+}: Props) {
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
 
   const byDate = useMemo(() => {
@@ -213,7 +223,7 @@ export function KmDayPanel({ month, monthLabel, shifts, shiftHref, variant, pers
           <div className="grid grid-cols-7 gap-0.5 sm:gap-1">
             {cells.map((cell) => {
               if (cell.day == null || cell.iso == null) {
-                return <div key={cell.key} className="aspect-square min-h-9 sm:min-h-10" />;
+                return <div key={cell.key} className="h-9 sm:h-10" />;
               }
               const hasShift = workDays.has(cell.iso);
               const isOn = selected.has(cell.iso);
@@ -230,7 +240,7 @@ export function KmDayPanel({ month, monthLabel, shifts, shiftHref, variant, pers
                       ? `${cell.day}, ${count} ${count === 1 ? "смена" : "смены"}${isOn ? ", выбрано" : ""}`
                       : `${cell.day}, нет смены`
                   }
-                  className={`stash-hit relative flex aspect-square min-h-9 flex-col items-center justify-center rounded-lg text-sm tabular-nums transition sm:min-h-10 ${
+                  className={`stash-hit relative flex h-9 flex-col items-center justify-center rounded-lg text-sm tabular-nums transition sm:h-10 ${
                     !hasShift
                       ? "cursor-default text-[var(--aura-muted)]/35"
                       : isOn
@@ -333,9 +343,9 @@ export function KmDayPanel({ month, monthLabel, shifts, shiftHref, variant, pers
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    {shiftHref ? (
+                    {shiftBasePath ? (
                       <HardNavLink
-                        href={shiftHref(s.id)}
+                        href={`${shiftBasePath}/${s.id}`}
                         className="stash-hit -mx-1 min-h-9 rounded-lg px-1 font-medium hover:text-[#f0a65a]"
                       >
                         {formatShiftDate(s.shiftDate)}
