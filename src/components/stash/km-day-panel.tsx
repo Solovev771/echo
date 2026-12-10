@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { HardNavLink } from "@/components/stash/hard-nav-link";
 import { KmSoldPositionsGrid } from "@/components/stash/km-sold-positions-grid";
 import { finalizeKmSoldItems, type RawKmSold } from "@/stash/shift-attribution";
@@ -28,6 +29,17 @@ function money(n: number) {
   return formatRub(Math.round(n));
 }
 
+/** Compact secondary hint for calendar cells (not the main UI). */
+function compactSalary(n: number): string {
+  const v = Math.round(n);
+  if (v >= 1000) {
+    const k = v / 1000;
+    const s = k >= 10 ? String(Math.round(k)) : k.toFixed(1).replace(/\.0$/, "");
+    return `${s}к`;
+  }
+  return String(v);
+}
+
 function daysInMonth(monthKey: string): number {
   const [y, m] = monthKey.split("-").map(Number);
   if (!y || !m) return 0;
@@ -44,6 +56,22 @@ function mondayFirstOffset(monthKey: string): number {
 
 function isoDay(monthKey: string, day: number): string {
   return `${monthKey}-${String(day).padStart(2, "0")}`;
+}
+
+type DayHint = { bowls: number; salaryRub: number };
+
+function dayHint(shifts: KmDayShift[] | undefined): DayHint | null {
+  if (!shifts || shifts.length === 0) return null;
+  let bowls = 0;
+  let salaryRub = 0;
+  for (const s of shifts) {
+    bowls += s.hookahShare;
+    salaryRub += s.salaryRub;
+  }
+  return {
+    bowls: Math.round(bowls * 10) / 10,
+    salaryRub: Math.round(salaryRub),
+  };
 }
 
 export function aggregateKmShifts(shifts: KmDayShift[]) {
@@ -104,6 +132,7 @@ export function KmDayPanel({
   personName,
 }: Props) {
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [calendarOpen, setCalendarOpen] = useState(true);
 
   const byDate = useMemo(() => {
     const map = new Map<string, KmDayShift[]>();
@@ -168,6 +197,8 @@ export function KmDayPanel({
 
   const showSales = variant === "my-sales" || variant === "admin";
   const showShiftList = variant === "my-shifts" || variant === "admin";
+  /** Sales views lean bowls; shifts/admin lean salary — still secondary in-cell. */
+  const hintMode: "bowls" | "salary" = variant === "my-sales" ? "bowls" : "salary";
 
   if (shifts.length === 0) {
     return (
@@ -183,83 +214,124 @@ export function KmDayPanel({
   }
 
   return (
-    <div className="space-y-3 md:space-y-4">
-      <section className="overflow-hidden rounded-2xl border border-[var(--aura-amber)]/30 bg-[#121110]/85">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/8 px-2.5 py-2 sm:px-3 sm:py-2.5">
-          <div className="min-w-0">
-            <h2 className="text-sm font-semibold text-[#f0a65a]">Календарь смен</h2>
-            <p className="text-[11px] text-[var(--aura-muted)]">
-              Выбрано: {selectionLabel}
-              {selected.size === 0 ? " · нажмите дни со сменами" : ""}
-            </p>
-          </div>
-          <div className="flex shrink-0 gap-1">
+    <div className="space-y-2.5 md:space-y-3">
+      <section className="overflow-hidden rounded-xl border border-[var(--aura-amber)]/30 bg-[#121110]/85">
+        <div className="flex items-center gap-1 border-b border-white/8 px-1.5 py-1 sm:px-2 sm:py-1.5">
+          <button
+            type="button"
+            onClick={() => setCalendarOpen((v) => !v)}
+            aria-expanded={calendarOpen}
+            className="stash-hit flex min-h-9 min-w-0 flex-1 items-center gap-1.5 rounded-lg px-1.5 text-left"
+          >
+            <ChevronDown
+              className={`size-3.5 shrink-0 text-[#f0a65a] transition-transform ${
+                calendarOpen ? "" : "-rotate-90"
+              }`}
+              aria-hidden
+            />
+            <span className="min-w-0">
+              <span className="block text-[13px] font-semibold leading-tight text-[#f0a65a]">
+                Календарь смен
+              </span>
+              <span className="block truncate text-[10px] leading-tight text-[var(--aura-muted)]">
+                {calendarOpen
+                  ? `Выбрано: ${selectionLabel}${selected.size === 0 ? " · дни со сменами" : ""}`
+                  : `Свёрнут · ${selectionLabel} · ${workDays.size} раб. дн.`}
+              </span>
+            </span>
+          </button>
+          <div className="flex shrink-0 gap-0.5">
             <button
               type="button"
               onClick={selectAllWorkDays}
-              className="stash-hit h-9 rounded-lg border border-white/12 bg-white/5 px-2.5 text-[12px] text-[var(--aura-muted)] hover:text-[var(--aura-white)] md:h-8"
+              className="stash-hit h-8 rounded-md border border-white/12 bg-white/5 px-2 text-[11px] text-[var(--aura-muted)] hover:text-[var(--aura-white)]"
             >
-              Все смены
+              Все
             </button>
             <button
               type="button"
               onClick={clearSelection}
               disabled={selected.size === 0}
-              className="stash-hit h-9 rounded-lg border border-white/12 bg-white/5 px-2.5 text-[12px] text-[var(--aura-muted)] hover:text-[var(--aura-white)] disabled:opacity-40 md:h-8"
+              className="stash-hit h-8 rounded-md border border-white/12 bg-white/5 px-2 text-[11px] text-[var(--aura-muted)] hover:text-[var(--aura-white)] disabled:opacity-40"
             >
               Месяц
             </button>
           </div>
         </div>
 
-        <div className="px-2 py-2 sm:px-3 sm:py-2.5">
-          <div className="mb-1 grid grid-cols-7 gap-0.5 text-center text-[10px] tracking-wide text-[var(--aura-muted)] uppercase sm:text-[11px]">
-            {WEEKDAYS.map((d) => (
-              <span key={d} className="py-0.5">
-                {d}
-              </span>
-            ))}
+        {calendarOpen ? (
+          <div className="px-1.5 py-1.5 sm:px-2 sm:py-2">
+            <div className="mb-0.5 grid grid-cols-7 gap-px text-center text-[9px] tracking-wide text-[var(--aura-muted)] uppercase sm:text-[10px]">
+              {WEEKDAYS.map((d) => (
+                <span key={d} className="py-px">
+                  {d}
+                </span>
+              ))}
+            </div>
+            <div className="grid grid-cols-7 gap-px sm:gap-0.5">
+              {cells.map((cell) => {
+                if (cell.day == null || cell.iso == null) {
+                  return <div key={cell.key} className="h-7 sm:h-8" />;
+                }
+                const hasShift = workDays.has(cell.iso);
+                const isOn = selected.has(cell.iso);
+                const dayShifts = byDate.get(cell.iso);
+                const count = dayShifts?.length ?? 0;
+                const hint = dayHint(dayShifts);
+                const hintText =
+                  hint == null
+                    ? null
+                    : hintMode === "bowls"
+                      ? String(hint.bowls)
+                      : compactSalary(hint.salaryRub);
+                return (
+                  <button
+                    key={cell.key}
+                    type="button"
+                    disabled={!hasShift}
+                    onClick={() => toggleDay(cell.iso!)}
+                    aria-pressed={isOn}
+                    aria-label={
+                      hasShift
+                        ? `${cell.day}, ${count} ${count === 1 ? "смена" : "смены"}${
+                            hint
+                              ? hintMode === "bowls"
+                                ? `, ${hint.bowls} кал`
+                                : `, ЗП ${money(hint.salaryRub)}`
+                              : ""
+                          }${isOn ? ", выбрано" : ""}`
+                        : `${cell.day}, нет смены`
+                    }
+                    className={`stash-hit relative flex h-7 flex-col items-center justify-center rounded-md text-[12px] tabular-nums transition sm:h-8 sm:text-[13px] ${
+                      !hasShift
+                        ? "cursor-default text-[var(--aura-muted)]/35"
+                        : isOn
+                          ? "bg-[var(--aura-amber)]/30 font-semibold text-[#f0a65a] ring-1 ring-inset ring-[var(--aura-amber)]/70"
+                          : "bg-[var(--aura-amber)]/10 font-medium text-[#f0a65a]/90 ring-1 ring-inset ring-[var(--aura-amber)]/25 hover:bg-[var(--aura-amber)]/18"
+                    }`}
+                  >
+                    <span className="leading-none">{cell.day}</span>
+                    {hasShift && hintText ? (
+                      <span
+                        className={`mt-px max-w-full truncate text-[8px] leading-none font-normal tracking-tight sm:text-[9px] ${
+                          isOn ? "text-[#f0a65a]/85" : "text-[var(--aura-muted)]"
+                        }`}
+                        aria-hidden
+                      >
+                        {hintText}
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-1 text-[9px] leading-tight text-[var(--aura-muted)]/80 sm:text-[10px]">
+              {hintMode === "bowls"
+                ? "В ячейке — чаши за день (вторично)."
+                : "В ячейке — ЗП за день (вторично)."}
+            </p>
           </div>
-          <div className="grid grid-cols-7 gap-0.5 sm:gap-1">
-            {cells.map((cell) => {
-              if (cell.day == null || cell.iso == null) {
-                return <div key={cell.key} className="h-9 sm:h-10" />;
-              }
-              const hasShift = workDays.has(cell.iso);
-              const isOn = selected.has(cell.iso);
-              const count = byDate.get(cell.iso)?.length ?? 0;
-              return (
-                <button
-                  key={cell.key}
-                  type="button"
-                  disabled={!hasShift}
-                  onClick={() => toggleDay(cell.iso!)}
-                  aria-pressed={isOn}
-                  aria-label={
-                    hasShift
-                      ? `${cell.day}, ${count} ${count === 1 ? "смена" : "смены"}${isOn ? ", выбрано" : ""}`
-                      : `${cell.day}, нет смены`
-                  }
-                  className={`stash-hit relative flex h-9 flex-col items-center justify-center rounded-lg text-sm tabular-nums transition sm:h-10 ${
-                    !hasShift
-                      ? "cursor-default text-[var(--aura-muted)]/35"
-                      : isOn
-                        ? "bg-[var(--aura-amber)]/30 font-semibold text-[#f0a65a] ring-1 ring-inset ring-[var(--aura-amber)]/70"
-                        : "bg-[var(--aura-amber)]/10 font-medium text-[#f0a65a]/90 ring-1 ring-inset ring-[var(--aura-amber)]/25 hover:bg-[var(--aura-amber)]/18"
-                  }`}
-                >
-                  <span className="leading-none">{cell.day}</span>
-                  {hasShift ? (
-                    <span
-                      className={`mt-0.5 size-1 rounded-full ${isOn ? "bg-[#f0a65a]" : "bg-[#f0a65a]/70"}`}
-                      aria-hidden
-                    />
-                  ) : null}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        ) : null}
       </section>
 
       <section
