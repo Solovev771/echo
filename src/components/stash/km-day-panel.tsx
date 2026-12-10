@@ -233,10 +233,12 @@ export function KmDayPanel({
               <span className="block text-[13px] font-semibold leading-tight text-[#f0a65a]">
                 Календарь смен
               </span>
-              <span className="block truncate text-[10px] leading-tight text-[var(--aura-muted)]">
+              <span className="block text-[10px] leading-tight text-[var(--aura-muted)]">
                 {calendarOpen
-                  ? `Выбрано: ${selectionLabel}${selected.size === 0 ? " · дни со сменами" : ""}`
-                  : `Свёрнут · ${selectionLabel} · ${workDays.size} раб. дн.`}
+                  ? selected.size === 0
+                    ? selectionLabel
+                    : `Выбрано: ${selectionLabel}`
+                  : `Свёрнут · ${selectionLabel} · ${workDays.size} дн.`}
               </span>
             </span>
           </button>
