@@ -1,11 +1,11 @@
 import { redirect } from "next/navigation";
 import { ChangePasswordForm } from "@/components/stash/change-password-form";
 import { HardNavLink } from "@/components/stash/hard-nav-link";
-import { KmSoldPositionsGrid } from "@/components/stash/km-sold-positions-grid";
+import { KmDayPanel } from "@/components/stash/km-day-panel";
 import { ShiftMonthTabs } from "@/components/stash/shift-month-tabs";
 import { listVenuesForUser, requireUser } from "@/stash/access";
 import { HOOKAH_MENU } from "@/stash/hookah-menu";
-import { formatRub, formatShiftDate } from "@/stash/shift-parse";
+import { formatRub } from "@/stash/shift-parse";
 import { formatMonthLabel, loadKmStaffPage } from "@/stash/shifts";
 
 export const dynamic = "force-dynamic";
@@ -61,8 +61,6 @@ export default async function MyShiftsPage({
     monthParam,
   );
   const monthLabel = formatMonthLabel(month);
-  const avgSalaryRub =
-    stats.shiftCount > 0 ? Math.round(stats.totalSalaryRub / stats.shiftCount) : 0;
 
   return (
     <div className="w-full space-y-3 md:space-y-5">
@@ -75,10 +73,10 @@ export default async function MyShiftsPage({
             </h1>
             <p className="mt-0.5 hidden max-w-2xl text-sm text-[var(--aura-muted)] sm:block">
               Личный кабинет: продажи, смены и ЗП за {monthLabel.toLowerCase()}. На смене с
-              несколькими Км — полные позиции смены каждому.
+              несколькими Км — полные позиции смены каждому. Выбирайте дни в календаре.
             </p>
             <p className="mt-0.5 text-[12px] text-[var(--aura-muted)] sm:hidden">
-              {monthLabel} · продажи и ЗП
+              {monthLabel} · календарь и ЗП
             </p>
           </div>
           <a
@@ -127,86 +125,21 @@ export default async function MyShiftsPage({
       </div>
 
       {tab === "sales" ? (
-        stats.shiftCount === 0 ? (
-          <EmptyMonth monthLabel={monthLabel} />
-        ) : (
-          <>
-            <section className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 sm:gap-2">
-              <Tile label="Смен" value={String(stats.shiftCount)} />
-              <Tile label="Кальянов" value={String(stats.totalHookahs)} />
-              <Tile label="Меню" value={money(stats.totalMenuAmountRub)} accent />
-              <Tile label="ЗП" value={money(stats.totalSalaryRub)} accent />
-            </section>
-
-            <section className="overflow-hidden rounded-2xl border border-[var(--aura-amber)]/35 bg-[#121110]/85">
-              <div className="flex items-baseline justify-between gap-3 border-b border-white/8 px-2.5 py-2 sm:px-4 sm:py-2.5">
-                <h2 className="text-sm font-semibold text-[#f0a65a]">Мои продажи</h2>
-                <p className="text-[11px] text-[var(--aura-muted)]">{stats.items.length} поз</p>
-              </div>
-              <KmSoldPositionsGrid
-                formatMoney={money}
-                items={stats.items.map((item) => ({
-                  key: item.label,
-                  name: item.label,
-                  qty: item.qty,
-                  share: item.share,
-                  priceRub: item.priceRub,
-                  amountRub: item.amountRub,
-                }))}
-              />
-              <p className="border-t border-white/8 px-2.5 py-1.5 text-[10px] text-[var(--aura-muted)] sm:px-4 sm:text-[11px]">
-                % — доля в твоих чашах. Несколько Км на смене — полные позиции каждому.
-              </p>
-            </section>
-          </>
-        )
+        <KmDayPanel
+          month={month}
+          monthLabel={monthLabel}
+          shifts={stats.shifts}
+          variant="my-sales"
+        />
       ) : null}
 
       {tab === "shifts" ? (
-        stats.shiftCount === 0 ? (
-          <EmptyMonth monthLabel={monthLabel} />
-        ) : (
-          <>
-            <section className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 sm:gap-2">
-              <Tile label="Смен" value={String(stats.shiftCount)} />
-              <Tile label="ЗП всего" value={money(stats.totalSalaryRub)} accent />
-              <Tile label="Ср. смена" value={money(avgSalaryRub)} accent />
-              <Tile label="Кальянов" value={String(stats.totalHookahs)} />
-            </section>
-
-            <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#121110]/85">
-              <div className="flex items-baseline justify-between gap-3 border-b border-white/8 px-2.5 py-2 sm:px-4 sm:py-2.5">
-                <h2 className="text-sm font-semibold">По сменам</h2>
-                <p className="text-[11px] text-[var(--aura-muted)]">{stats.shifts.length} см</p>
-              </div>
-              <ul className="grid grid-cols-1 text-sm sm:grid-cols-2 xl:grid-cols-3">
-                {stats.shifts.map((s) => (
-                  <li
-                    key={s.id}
-                    className="min-w-0 border-b border-white/6 px-2.5 py-1.5 sm:border-r sm:px-4 sm:py-2"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-medium">{formatShiftDate(s.shiftDate)}</span>
-                      <span className="font-semibold whitespace-nowrap tabular-nums text-[#f0a65a]">
-                        {money(s.salaryRub)}
-                      </span>
-                    </div>
-                    <p className="mt-0 text-[10px] leading-tight text-[var(--aura-muted)] sm:text-[11px]">
-                      {s.hookahShare} кал · {money(s.menuAmountRub)}
-                      {s.kmOnShift > 1 ? ` · ${s.kmOnShift} Км` : ""}
-                      {s.topItems.length > 0
-                        ? ` · ${s.topItems
-                            .slice(0, 2)
-                            .map((item) => `${item.label} ${item.qty}`)
-                            .join(", ")}`
-                        : ""}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          </>
-        )
+        <KmDayPanel
+          month={month}
+          monthLabel={monthLabel}
+          shifts={stats.shifts}
+          variant="my-shifts"
+        />
       ) : null}
 
       {tab === "account" ? (
@@ -234,41 +167,6 @@ export default async function MyShiftsPage({
           </details>
         </div>
       ) : null}
-    </div>
-  );
-}
-
-function EmptyMonth({ monthLabel }: { monthLabel: string }) {
-  return (
-    <div className="rounded-2xl border border-white/10 bg-[#121110]/85 px-5 py-10 text-center">
-      <p className="font-semibold">Пока нет смен</p>
-      <p className="mt-1 text-sm text-[var(--aura-muted)]">
-        В {monthLabel.toLowerCase()} тебя ещё нет в отчётах — смени месяц или дождись закрытия
-        смены.
-      </p>
-    </div>
-  );
-}
-
-function Tile({
-  label,
-  value,
-  accent,
-}: {
-  label: string;
-  value: string;
-  accent?: boolean;
-}) {
-  return (
-    <div className="min-w-0 rounded-xl border border-white/10 bg-[#121110]/85 px-2 py-2 sm:px-3 sm:py-2.5">
-      <p className="text-[10px] leading-tight text-[var(--aura-muted)] sm:text-[11px]">{label}</p>
-      <p
-        className={`mt-0.5 max-w-full overflow-hidden text-sm font-semibold text-ellipsis whitespace-nowrap tabular-nums sm:mt-1 sm:text-base md:text-lg ${
-          accent ? "text-[#f0a65a]" : ""
-        }`}
-      >
-        {value}
-      </p>
     </div>
   );
 }

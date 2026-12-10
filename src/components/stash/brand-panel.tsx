@@ -288,7 +288,14 @@ export function BrandPanel({
                       {flavor.name}
                     </span>
                     <span className="block text-xs text-[var(--aura-muted)] tabular-nums">
-                      {flavor.packGrams ? `${flavor.packGrams} г` : "грамовка не указана"}
+                      {flavor.packGrams ? (
+                        <>
+                          {flavor.packGrams}
+                          <span className="ml-0.5 font-black tracking-tight text-[#f0a65a]/85">Г</span>
+                        </>
+                      ) : (
+                        "грамовка не указана"
+                      )}
                       {" · "}
                       {formatPrice(flavor.priceKopecks)}
                       {flavor.priceKopecks != null && flavor.packGrams

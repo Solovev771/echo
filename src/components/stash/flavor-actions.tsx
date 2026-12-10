@@ -137,24 +137,33 @@ function StockDialog({
         <Field
           label={
             mode === "in"
-              ? "Сколько пришло, г"
+              ? "Сколько пришло"
               : mode === "out"
-                ? "Сколько списать, г"
-                : "Сколько по факту на полке, г"
+                ? "Сколько списать"
+                : "Сколько по факту на полке"
           }
         >
-          <input
-            type="number"
-            inputMode="numeric"
-            min={0}
-            max={100000}
-            step={1}
-            autoFocus
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            placeholder="0"
-            className={`${inputClass} text-lg font-semibold tabular-nums md:text-base`}
-          />
+          <div className="relative">
+            <input
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={100000}
+              step={1}
+              autoFocus
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              placeholder="0"
+              className={`${inputClass} pr-9 text-lg font-semibold tabular-nums md:text-base`}
+            />
+            <span
+              className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[17px] font-black leading-none tracking-tight text-[#f0a65a]"
+              aria-hidden
+            >
+              Г
+            </span>
+            <span className="sr-only"> граммов</span>
+          </div>
         </Field>
 
         {mode !== "set" ? (
@@ -164,9 +173,13 @@ function StockDialog({
                 key={q}
                 type="button"
                 onClick={() => setAmount(String(q))}
-                className="stash-hit h-10 min-w-14 flex-1 rounded-lg border border-white/12 bg-white/5 px-2 text-sm tabular-nums md:h-9"
+                className="stash-hit flex h-10 min-w-14 flex-1 items-baseline justify-center gap-0.5 rounded-lg border border-white/12 bg-white/5 px-2 text-sm tabular-nums md:h-9"
               >
-                {q} г
+                <span>{q}</span>
+                <span className="text-[13px] font-black leading-none tracking-tight text-[#f0a65a]" aria-hidden>
+                  Г
+                </span>
+                <span className="sr-only"> г</span>
               </button>
             ))}
           </div>
@@ -302,13 +315,22 @@ export function PackPicker({ value, onChange }: { value: number; onChange: (gram
             key={grams}
             type="button"
             onClick={() => onChange(grams)}
-            className={`stash-hit h-10 rounded-lg border text-sm tabular-nums ${
+            className={`stash-hit flex h-10 items-baseline justify-center gap-0.5 rounded-lg border text-sm tabular-nums ${
               value === grams
                 ? "border-[var(--aura-amber)]/60 bg-[var(--aura-amber)]/20 text-[#f0a65a]"
                 : "border-white/12 bg-white/5"
             }`}
           >
-            {grams}
+            <span className="font-semibold">{grams}</span>
+            <span
+              className={`text-[13px] font-black leading-none tracking-tight ${
+                value === grams ? "text-[#f0a65a]" : "text-[#f0a65a]/80"
+              }`}
+              aria-hidden
+            >
+              Г
+            </span>
+            <span className="sr-only"> г</span>
           </button>
         ))}
       </div>

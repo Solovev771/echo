@@ -1,22 +1,13 @@
 import { notFound } from "next/navigation";
-import { BarChart3, ClipboardPen } from "lucide-react";
+import { ClipboardPen } from "lucide-react";
 import { requireVenueAccess } from "@/stash/access";
-import {
-  formatRub,
-  formatShiftDate,
-  kmNameFromStaffSlug,
-  kmStaffSlug,
-} from "@/stash/shift-parse";
+import { kmNameFromStaffSlug, kmStaffSlug } from "@/stash/shift-parse";
 import { formatMonthLabel, loadKmStaffPage } from "@/stash/shifts";
 import { HardNavLink } from "@/components/stash/hard-nav-link";
-import { KmSoldPositionsGrid } from "@/components/stash/km-sold-positions-grid";
+import { KmDayPanel } from "@/components/stash/km-day-panel";
 import { ShiftMonthTabs } from "@/components/stash/shift-month-tabs";
 
 export const dynamic = "force-dynamic";
-
-function money(n: number) {
-  return formatRub(Math.round(n));
-}
 
 export default async function KmStaffReportPage({
   params,
@@ -39,8 +30,6 @@ export default async function KmStaffReportPage({
     monthParam,
   );
   const monthLabel = formatMonthLabel(month);
-  const avgSalaryRub =
-    stats.shiftCount > 0 ? Math.round(stats.totalSalaryRub / stats.shiftCount) : 0;
   const monthQ = `month=${encodeURIComponent(month)}`;
 
   return (
@@ -62,11 +51,11 @@ export default async function KmStaffReportPage({
               Отчёт · {stats.name}
             </h1>
             <p className="mt-0.5 hidden max-w-3xl text-sm text-[var(--aura-muted)] md:block">
-              Смены, ЗП и что продал за {monthLabel.toLowerCase()}. На смене с несколькими Км —
+              Календарь дней, ЗП и продажи за {monthLabel.toLowerCase()}. На смене с несколькими Км —
               полные позиции смены каждому; % — доля в его чашах.
             </p>
             <p className="mt-0.5 text-[12px] text-[var(--aura-muted)] md:hidden">
-              {monthLabel} · смены, ЗП, продажи
+              {monthLabel} · календарь, ЗП, продажи
             </p>
           </div>
           <HardNavLink
@@ -87,119 +76,14 @@ export default async function KmStaffReportPage({
         />
       </div>
 
-      {stats.shiftCount === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-2xl border border-white/10 bg-[#121110]/85 px-6 py-10 text-center">
-          <BarChart3 className="size-9 text-[var(--aura-muted)]" aria-hidden />
-          <p className="font-semibold">Нет смен у {stats.name}</p>
-          <p className="max-w-xs text-sm text-[var(--aura-muted)]">
-            В {monthLabel.toLowerCase()} этот Км не попал в отчёты — смените месяц или сохраните
-            смену с его именем.
-          </p>
-        </div>
-      ) : (
-        <>
-          <section className="grid grid-cols-3 gap-1.5 sm:grid-cols-3 md:grid-cols-5 md:gap-2">
-            <Tile label="Смен" value={String(stats.shiftCount)} />
-            <Tile label="ЗП всего" value={money(stats.totalSalaryRub)} accent />
-            <Tile label="Ср. смена" value={money(avgSalaryRub)} accent />
-            <Tile label="Кальянов" value={String(stats.totalHookahs)} />
-            <Tile
-              label="Меню"
-              value={money(stats.totalMenuAmountRub)}
-              className="col-span-2 md:col-span-1"
-            />
-          </section>
-
-          <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1.4fr)_minmax(18rem,1fr)] xl:gap-5">
-            <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#121110]/85">
-              <div className="flex items-baseline justify-between gap-3 border-b border-white/8 px-2.5 py-2 sm:px-4 sm:py-2.5">
-                <h2 className="text-sm font-semibold">Что продал</h2>
-                <p className="text-[11px] text-[var(--aura-muted)]">
-                  {stats.items.length} поз · % от чаш
-                </p>
-              </div>
-              <KmSoldPositionsGrid
-                formatMoney={money}
-                items={stats.items.map((item) => ({
-                  key: item.label,
-                  name: item.label,
-                  qty: item.qty,
-                  share: item.share,
-                  priceRub: item.priceRub,
-                  amountRub: item.amountRub,
-                }))}
-              />
-              <p className="border-t border-white/8 px-2.5 py-1.5 text-[10px] text-[var(--aura-muted)] sm:px-4 sm:text-[11px]">
-                Несколько Км на смене — полные позиции каждому. % — доля в чашах Км.
-              </p>
-            </section>
-
-            <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#121110]/85">
-              <div className="flex items-baseline justify-between gap-3 border-b border-white/8 px-2.5 py-2 sm:px-4 sm:py-2.5">
-                <h2 className="text-sm font-semibold">По сменам</h2>
-                <p className="text-[11px] text-[var(--aura-muted)]">{stats.shifts.length} см</p>
-              </div>
-              <ul className="grid grid-cols-1 text-sm sm:grid-cols-2 xl:grid-cols-1">
-                {stats.shifts.map((s) => (
-                  <li
-                    key={s.id}
-                    className="min-w-0 border-b border-white/6 px-2.5 py-1.5 sm:border-r sm:px-4 sm:py-2 xl:border-r-0"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <HardNavLink
-                        href={`/stash/${slug}/shifts/${s.id}`}
-                        className="stash-hit -mx-1 min-h-9 rounded-lg px-1 font-medium hover:text-[#f0a65a]"
-                      >
-                        {formatShiftDate(s.shiftDate)}
-                      </HardNavLink>
-                      <span className="font-semibold whitespace-nowrap tabular-nums text-[#f0a65a]">
-                        {money(s.salaryRub)}
-                      </span>
-                    </div>
-                    <p className="mt-0 text-[10px] leading-tight text-[var(--aura-muted)] sm:text-[11px]">
-                      {s.hookahShare} кал · {money(s.menuAmountRub)}
-                      {s.kmOnShift > 1 ? ` · ${s.kmOnShift} Км` : ""}
-                      {s.topItems.length > 0
-                        ? ` · ${s.topItems
-                            .slice(0, 2)
-                            .map((item) => `${item.label} ${item.qty}`)
-                            .join(", ")}`
-                        : ""}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
-function Tile({
-  label,
-  value,
-  accent,
-  className = "",
-}: {
-  label: string;
-  value: string;
-  accent?: boolean;
-  className?: string;
-}) {
-  return (
-    <div
-      className={`min-w-0 rounded-xl border border-white/10 bg-[#121110]/85 px-2 py-2 sm:px-3 sm:py-2.5 ${className}`}
-    >
-      <p className="text-[10px] leading-tight text-[var(--aura-muted)] sm:text-[11px]">{label}</p>
-      <p
-        className={`mt-0.5 max-w-full overflow-hidden text-[13px] font-semibold text-ellipsis whitespace-nowrap tabular-nums sm:mt-1 sm:text-base md:text-lg ${
-          accent ? "text-[#f0a65a]" : ""
-        }`}
-      >
-        {value}
-      </p>
+      <KmDayPanel
+        month={month}
+        monthLabel={monthLabel}
+        shifts={stats.shifts}
+        variant="admin"
+        personName={stats.name}
+        shiftHref={(id) => `/stash/${slug}/shifts/${id}`}
+      />
     </div>
   );
 }

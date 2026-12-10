@@ -206,12 +206,15 @@ export function InventoryForm({ venueSlug, rows }: { venueSlug: string; rows: In
                         value={raw}
                         placeholder={was > 0 ? "нет" : "0"}
                         onChange={(e) => setDraft((d) => ({ ...d, [row.id]: e.target.value }))}
-                        className={`h-11 w-full rounded-lg border bg-black/40 pr-7 pl-3 text-right text-base font-semibold tabular-nums outline-none placeholder:font-normal placeholder:text-[var(--aura-muted)]/60 focus:border-[var(--aura-amber)] md:h-10 ${
+                        className={`h-11 w-full rounded-lg border bg-black/40 pr-8 pl-3 text-right text-base font-semibold tabular-nums outline-none placeholder:font-normal placeholder:text-[var(--aura-muted)]/60 focus:border-[var(--aura-amber)] md:h-10 ${
                           bad ? "border-red-400/70" : changed ? "border-[var(--aura-amber)]/60" : "border-white/12"
                         }`}
                       />
-                      <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-[var(--aura-muted)]">
-                        г
+                      <span
+                        className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-[15px] font-black leading-none tracking-tight text-[#f0a65a]/90"
+                        aria-hidden
+                      >
+                        Г
                       </span>
                     </div>
                   </li>
@@ -235,12 +238,12 @@ export function InventoryForm({ venueSlug, rows }: { venueSlug: string; rows: In
                 <span className="font-semibold text-[var(--aura-white)] tabular-nums">{changes.list.length}</span>
                 {changes.zeroed.length > 0 ? (
                   <span className="block text-xs">
-                    из них пустых (нет на полке): <span className="tabular-nums">{changes.zeroed.length}</span>
+                    из них «нет» (пусто): <span className="tabular-nums">{changes.zeroed.length}</span>
                   </span>
                 ) : null}
               </>
             ) : (
-              "Впишите факт. Пустое поле = нет на полке"
+              "Впишите факт. Пусто — нет на полке"
             )}
           </p>
           <button
@@ -258,7 +261,7 @@ export function InventoryForm({ venueSlug, rows }: { venueSlug: string; rows: In
         open={confirming}
         onOpenChange={setConfirming}
         title={`Обнулить ${changes.zeroed.length} ${plural(changes.zeroed.length)}?`}
-        description="Поля остались пустыми — значит, этих позиций нет на полке. Остаток станет 0 г."
+        description="Оставили пустым — этих позиций нет на полке. Остаток станет 0 г."
       >
         <ul className="max-h-56 space-y-1 overflow-y-auto rounded-xl border border-white/10 bg-black/30 p-3 text-sm">
           {changes.zeroed.slice(0, 60).map((r) => (

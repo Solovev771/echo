@@ -440,6 +440,13 @@ export type KmPersonalStats = {
     hookahShare: number;
     menuAmountRub: number;
     kmOnShift: number;
+    /** Full attributed sold lines for this shift (calendar day filtering). */
+    items: Array<{
+      label: string;
+      qty: number;
+      priceRub: number | null;
+      amountRub: number;
+    }>;
     /** Top attributed positions for a compact per-shift line. */
     topItems: Array<{ label: string; qty: number }>;
   }>;
@@ -719,6 +726,12 @@ export async function getKmPersonalStats(
       hookahShare,
       menuAmountRub: Math.round(menuAmount),
       kmOnShift,
+      items: finalized.map((item) => ({
+        label: item.label,
+        qty: item.qty,
+        priceRub: item.priceRub,
+        amountRub: item.amountRub,
+      })),
       topItems: finalized.slice(0, 3).map((item) => ({
         label: item.label,
         qty: item.qty,

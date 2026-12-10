@@ -253,7 +253,12 @@ export function InvoiceReview({
               ) : null}
               <div className="grid grid-cols-3 gap-2">
                 <label className="block">
-                  <span className="mb-1 block text-xs text-[var(--aura-muted)]">Граммы</span>
+                  <span className="mb-1 block text-xs text-[var(--aura-muted)]">
+                    Граммы{" "}
+                    <span className="text-[13px] font-black tracking-tight text-[#f0a65a]" aria-hidden>
+                      Г
+                    </span>
+                  </span>
                   <select
                     value={isPackGrams(row.packGrams) ? row.packGrams : ""}
                     onChange={(e) => patch(row.id, { packGrams: Number(e.target.value) })}
@@ -261,7 +266,7 @@ export function InvoiceReview({
                   >
                     {PACK_GRAMS.map((grams) => (
                       <option key={grams} value={grams}>
-                        {grams}
+                        {grams} Г
                       </option>
                     ))}
                   </select>
