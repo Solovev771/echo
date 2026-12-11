@@ -273,7 +273,7 @@ export function KmDayPanel({
             <div className="grid grid-cols-7 gap-0.5 sm:gap-1">
               {cells.map((cell) => {
                 if (cell.day == null || cell.iso == null) {
-                  return <div key={cell.key} className="h-11 sm:h-12" />;
+                  return <div key={cell.key} className="h-12 sm:h-14" />;
                 }
                 const hasShift = workDays.has(cell.iso);
                 const isOn = selected.has(cell.iso);
@@ -304,7 +304,7 @@ export function KmDayPanel({
                           }${isOn ? ", выбрано" : ""}`
                         : `${cell.day}, нет смены`
                     }
-                    className={`stash-hit relative flex h-11 flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 py-0.5 tabular-nums transition sm:h-12 ${
+                    className={`stash-hit relative flex h-12 flex-col items-center justify-center gap-0.5 rounded-lg px-0 py-1 tabular-nums transition sm:h-14 sm:gap-1 sm:py-1.5 ${
                       !hasShift
                         ? "cursor-default text-[var(--aura-muted)]/35"
                         : isOn
@@ -315,7 +315,7 @@ export function KmDayPanel({
                     <span
                       className={`leading-none ${
                         hasShift && hintText
-                          ? "text-[11px] sm:text-[12px]"
+                          ? "text-[10px] font-medium sm:text-[11px]"
                           : "text-[12px] sm:text-[13px]"
                       }`}
                     >
@@ -323,7 +323,7 @@ export function KmDayPanel({
                     </span>
                     {hasShift && hintText ? (
                       <span
-                        className={`max-w-full truncate text-[14px] leading-none font-semibold tracking-tight sm:text-[15px] ${
+                        className={`max-w-full truncate text-[15px] leading-none font-bold tracking-tight sm:text-[18px] ${
                           hintMode === "salary"
                             ? isOn
                               ? "text-emerald-100"
