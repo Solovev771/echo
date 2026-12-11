@@ -40,6 +40,35 @@ function compactSalary(n: number): string {
   return String(v);
 }
 
+/** KM floor rate (two+ on shift) and solo thresholds for calendar ЗП digits. */
+export const KM_RATE_FLOOR_RUB = 5500;
+export const KM_RATE_YELLOW_ABOVE_RUB = 6500;
+export const KM_RATE_GREEN_AT_RUB = 9500; // floor + 4000
+
+/**
+ * Color class for calendar-cell salary digits on the dark stash UI.
+ * Highest threshold wins: ≥9500 green → >6500 yellow → ≤5500 bright red.
+ * 5501–6500 keep the prior emerald (non-threshold) style.
+ */
+/** Shared legibility on amber calendar cells (esp. bright red vs amber fill). */
+const RATE_SHADOW = "drop-shadow-[0_1px_1px_rgba(0,0,0,0.85)]";
+
+export function salaryRateColorClass(salaryRub: number, selected = false): string {
+  const v = Math.round(salaryRub);
+  if (v >= KM_RATE_GREEN_AT_RUB) {
+    return `${RATE_SHADOW} ${selected ? "text-[#7CFFB2]" : "text-[#3DFF8A]"}`;
+  }
+  if (v > KM_RATE_YELLOW_ABOVE_RUB) {
+    return `${RATE_SHADOW} ${selected ? "text-[#FFE566]" : "text-[#FFD400]"}`;
+  }
+  if (v <= KM_RATE_FLOOR_RUB) {
+    // Hot red (not amber/muted) for high contrast on dark + amber cell fill
+    return `${RATE_SHADOW} ${selected ? "text-[#FF5C5C]" : "text-[#FF1F1F]"}`;
+  }
+  // 5501–6500: prior emerald, not a threshold band
+  return selected ? "text-emerald-100" : "text-emerald-300";
+}
+
 function daysInMonth(monthKey: string): number {
   const [y, m] = monthKey.split("-").map(Number);
   if (!y || !m) return 0;
@@ -325,9 +354,7 @@ export function KmDayPanel({
                       <span
                         className={`max-w-full truncate text-[15px] leading-none font-bold tracking-tight sm:text-[18px] ${
                           hintMode === "salary"
-                            ? isOn
-                              ? "text-emerald-100"
-                              : "text-emerald-300"
+                            ? salaryRateColorClass(hint!.salaryRub, isOn)
                             : isOn
                               ? "text-[var(--aura-white)]"
                               : "text-[var(--aura-white)]/85"
