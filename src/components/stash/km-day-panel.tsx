@@ -273,7 +273,7 @@ export function KmDayPanel({
             <div className="grid grid-cols-7 gap-px sm:gap-0.5">
               {cells.map((cell) => {
                 if (cell.day == null || cell.iso == null) {
-                  return <div key={cell.key} className="h-7 sm:h-8" />;
+                  return <div key={cell.key} className="h-8 sm:h-9" />;
                 }
                 const hasShift = workDays.has(cell.iso);
                 const isOn = selected.has(cell.iso);
@@ -304,7 +304,7 @@ export function KmDayPanel({
                           }${isOn ? ", выбрано" : ""}`
                         : `${cell.day}, нет смены`
                     }
-                    className={`stash-hit relative flex h-7 flex-col items-center justify-center rounded-md text-[12px] tabular-nums transition sm:h-8 sm:text-[13px] ${
+                    className={`stash-hit relative flex h-8 flex-col items-center justify-center gap-px rounded-md text-[12px] tabular-nums transition sm:h-9 sm:text-[13px] ${
                       !hasShift
                         ? "cursor-default text-[var(--aura-muted)]/35"
                         : isOn
@@ -315,8 +315,14 @@ export function KmDayPanel({
                     <span className="leading-none">{cell.day}</span>
                     {hasShift && hintText ? (
                       <span
-                        className={`mt-px max-w-full truncate text-[8px] leading-none font-normal tracking-tight sm:text-[9px] ${
-                          isOn ? "text-[#f0a65a]/85" : "text-[var(--aura-muted)]"
+                        className={`max-w-full truncate text-[10px] leading-none font-medium tracking-tight sm:text-[11px] ${
+                          hintMode === "salary"
+                            ? isOn
+                              ? "text-emerald-200"
+                              : "text-emerald-300"
+                            : isOn
+                              ? "text-[var(--aura-white)]/90"
+                              : "text-[var(--aura-white)]/75"
                         }`}
                         aria-hidden
                       >
