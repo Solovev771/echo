@@ -88,7 +88,7 @@ export default async function MyShiftsPage({
         </div>
       </header>
 
-      <div className="sticky top-14 z-20 -mx-4 space-y-1.5 border-b border-white/8 bg-[#0b0b0b]/92 px-4 py-1.5 backdrop-blur md:top-0 md:mx-0 md:space-y-2 md:rounded-xl md:border md:border-white/10 md:px-3 md:py-2">
+      <div className="sticky top-0 z-20 -mx-4 space-y-1.5 border-b border-white/8 bg-[#0b0b0b]/92 px-4 py-1.5 backdrop-blur md:mx-0 md:space-y-2 md:rounded-xl md:border md:border-white/10 md:px-3 md:py-2">
         <nav
           className="grid grid-cols-3 gap-0.5 rounded-xl border border-white/10 bg-[#121110]/85 p-0.5"
           aria-label="Разделы кабинета"

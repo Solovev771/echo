@@ -1,7 +1,7 @@
 "use client";
 
 import { stashFetch } from "@/stash/client-fetch";
-import { Plus } from "lucide-react";
+import { ArrowDownWideNarrow, ArrowUpNarrowWide, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { SearchInput } from "@/components/stash/brand-table";
 import { FlavorControls, PackPicker } from "@/components/stash/flavor-actions";
@@ -18,6 +18,8 @@ type FlavorRow = {
 };
 
 type Filter = "all" | "order" | Exclude<StockLevel, "ok">;
+/** Sort shelf by available grams — never by price. */
+type GramsSort = "default" | "desc" | "asc";
 
 /** Keep in sync with ORDER_LIST_MAX_GRAMS */
 const ORDER_MAX_G = 100;
@@ -27,6 +29,11 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: "order", label: "Заказ" },
   { key: "low", label: "Мало" },
   { key: "out", label: "Нет" },
+];
+
+const GRAMS_SORTS: { key: GramsSort; label: string; short: string; Icon: typeof ArrowDownWideNarrow }[] = [
+  { key: "desc", label: "По убыванию количества", short: "Больше → меньше", Icon: ArrowDownWideNarrow },
+  { key: "asc", label: "По нарастанию количества", short: "Меньше → больше", Icon: ArrowUpNarrowWide },
 ];
 
 /** How many positions one page lists. Five is a phone screen; ten is a laptop screen. */
@@ -45,6 +52,7 @@ export function BrandPanel({
 }) {
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
+  const [gramsSort, setGramsSort] = useState<GramsSort>("default");
   const [name, setName] = useState("");
   const [lineName, setLineName] = useState("");
   const [pack, setPack] = useState(0);
@@ -75,7 +83,7 @@ export function BrandPanel({
 
   const flavors = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    return initialFlavors.filter((f) => {
+    const filtered = initialFlavors.filter((f) => {
       const levelOk =
         filter === "all"
           ? true
@@ -88,7 +96,11 @@ export function BrandPanel({
         (!needle || `${f.lineName} ${f.name}`.toLowerCase().includes(needle))
       );
     });
-  }, [initialFlavors, q, filter, lineFilter, lowGrams]);
+    if (gramsSort === "default") return filtered;
+    return [...filtered].sort((a, b) =>
+      gramsSort === "desc" ? b.grams - a.grams : a.grams - b.grams,
+    );
+  }, [initialFlavors, q, filter, lineFilter, lowGrams, gramsSort]);
 
   const pageCount = Math.max(1, Math.ceil(flavors.length / pageSize));
   const currentPage = Math.min(page, pageCount - 1);
@@ -230,6 +242,36 @@ export function BrandPanel({
               );
             })}
           </div>
+        </div>
+
+        <div
+          className="flex gap-1.5 border-b border-white/8 px-3 py-2"
+          role="group"
+          aria-label="Сортировка по количеству на складе"
+        >
+          {GRAMS_SORTS.map(({ key, label, short, Icon }) => {
+            const active = gramsSort === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={active}
+                title={label}
+                onClick={() => {
+                  setGramsSort((prev) => (prev === key ? "default" : key));
+                  setPage(0);
+                }}
+                className={`stash-hit flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg border border-transparent px-2 text-sm md:h-9 md:flex-none md:px-3 ${
+                  active
+                    ? "border-[var(--aura-amber)]/35 bg-[var(--aura-amber)]/20 text-[#f0a65a] ring-1 ring-inset ring-[var(--aura-amber)]/40"
+                    : "bg-white/5 text-[var(--aura-white)]/75"
+                }`}
+              >
+                <Icon className="size-3.5 shrink-0" aria-hidden />
+                <span className="truncate">{short}</span>
+              </button>
+            );
+          })}
         </div>
 
         {lineOptions.length > 0 ? (

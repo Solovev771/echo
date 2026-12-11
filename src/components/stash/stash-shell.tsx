@@ -256,8 +256,13 @@ export function StashShell({
         </div>
       </aside>
 
-      <div className="min-w-0">
-        <header className="sticky top-0 z-30 border-b border-white/8 bg-[#0b0b0b] px-4 pt-[env(safe-area-inset-top)] md:hidden">
+      {/*
+        Phone: column shell with h-dvh — main scrolls, bottom nav stays in-flow at the
+        true viewport bottom (fixed was sitting mid-screen above pagination + leaving a hole).
+        Desktop: normal document flow via md:block / md:h-auto.
+      */}
+      <div className="flex h-dvh min-w-0 flex-col md:block md:h-auto">
+        <header className="sticky top-0 z-30 shrink-0 border-b border-white/8 bg-[#0b0b0b] px-4 pt-[env(safe-area-inset-top)] md:hidden">
           <div className="flex h-14 items-center justify-between gap-3">
             <HardLink href="/stash" className="flex items-center gap-2.5">
               <AuraMark small />
@@ -297,13 +302,13 @@ export function StashShell({
           ) : null}
         </header>
 
-        <main className="mx-auto w-full max-w-6xl px-4 pt-5 pb-[calc(6rem+env(safe-area-inset-bottom))] md:mx-0 md:max-w-none md:px-6 md:pt-7 md:pb-10 xl:px-8 xl:pt-8 xl:pb-12">
+        <main className="mx-auto w-full max-w-6xl min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-4 pt-5 pb-5 md:mx-0 md:max-w-none md:flex-none md:overflow-visible md:px-6 md:pt-7 md:pb-10 xl:px-8 xl:pt-8 xl:pb-12">
           {children}
         </main>
 
         {venue ? (
           <nav
-            className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-[#0b0b0b] pb-[env(safe-area-inset-bottom)] md:hidden"
+            className="z-30 shrink-0 border-t border-white/10 bg-[#0b0b0b] pb-[max(0.25rem,env(safe-area-inset-bottom))] md:hidden"
             aria-label="Разделы"
           >
             <div className="grid grid-cols-4">

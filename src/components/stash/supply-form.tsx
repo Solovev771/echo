@@ -775,7 +775,8 @@ export function SupplyForm({
 
       <ErrorText>{error}</ErrorText>
 
-      <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 md:bottom-4">
+      {/* Sticky inside scrolling main — bottom nav is a sibling outside main, so no nav offset. */}
+      <div className="sticky bottom-3 z-20 md:bottom-4">
         <div className="flex items-center gap-3 rounded-2xl border border-white/12 bg-[#171411]/95 p-2.5 pl-4 shadow-[0_10px_40px_rgba(0,0,0,0.6)] backdrop-blur-md">
           <span className="min-w-0 flex-1">
             <span className="block text-[11px] text-[var(--aura-muted)]">

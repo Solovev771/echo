@@ -1,6 +1,14 @@
 "use client";
 
-import { ArrowDown, ArrowUp, ChevronRight, Search, X } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowDownWideNarrow,
+  ArrowUp,
+  ArrowUpNarrowWide,
+  ChevronRight,
+  Search,
+  X,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import { formatGrams } from "@/stash/stock-level";
 
@@ -52,10 +60,54 @@ export function BrandTable({ venueSlug, rows }: { venueSlug: string; rows: Brand
     });
   }
 
+  function setGramsSort(dir: 1 | -1) {
+    setSort((prev) => {
+      if (prev?.key === "totalGrams" && prev.dir === dir) return null;
+      return { key: "totalGrams", dir };
+    });
+  }
+
+  const gramsDesc = sort?.key === "totalGrams" && sort.dir === -1;
+  const gramsAsc = sort?.key === "totalGrams" && sort.dir === 1;
+
   return (
     <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#121110]/85">
-      <div className="border-b border-white/8 p-3 md:p-4">
+      <div className="space-y-2 border-b border-white/8 p-3 md:space-y-0 md:p-4">
         <SearchInput value={q} onChange={setQ} placeholder="Поиск по бренду" />
+        <div
+          className="flex gap-1.5 md:hidden"
+          role="group"
+          aria-label="Сортировка по количеству на складе"
+        >
+          <button
+            type="button"
+            aria-pressed={gramsDesc}
+            title="По убыванию количества"
+            onClick={() => setGramsSort(-1)}
+            className={`stash-hit flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg border border-transparent px-2 text-sm ${
+              gramsDesc
+                ? "border-[var(--aura-amber)]/35 bg-[var(--aura-amber)]/20 text-[#f0a65a] ring-1 ring-inset ring-[var(--aura-amber)]/40"
+                : "bg-white/5 text-[var(--aura-white)]/75"
+            }`}
+          >
+            <ArrowDownWideNarrow className="size-3.5 shrink-0" aria-hidden />
+            <span className="truncate">Больше → меньше</span>
+          </button>
+          <button
+            type="button"
+            aria-pressed={gramsAsc}
+            title="По нарастанию количества"
+            onClick={() => setGramsSort(1)}
+            className={`stash-hit flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg border border-transparent px-2 text-sm ${
+              gramsAsc
+                ? "border-[var(--aura-amber)]/35 bg-[var(--aura-amber)]/20 text-[#f0a65a] ring-1 ring-inset ring-[var(--aura-amber)]/40"
+                : "bg-white/5 text-[var(--aura-white)]/75"
+            }`}
+          >
+            <ArrowUpNarrowWide className="size-3.5 shrink-0" aria-hidden />
+            <span className="truncate">Меньше → больше</span>
+          </button>
+        </div>
       </div>
 
       <div className="hidden md:block">
