@@ -270,10 +270,10 @@ export function KmDayPanel({
                 </span>
               ))}
             </div>
-            <div className="grid grid-cols-7 gap-px sm:gap-0.5">
+            <div className="grid grid-cols-7 gap-0.5 sm:gap-1">
               {cells.map((cell) => {
                 if (cell.day == null || cell.iso == null) {
-                  return <div key={cell.key} className="h-8 sm:h-9" />;
+                  return <div key={cell.key} className="h-11 sm:h-12" />;
                 }
                 const hasShift = workDays.has(cell.iso);
                 const isOn = selected.has(cell.iso);
@@ -304,7 +304,7 @@ export function KmDayPanel({
                           }${isOn ? ", выбрано" : ""}`
                         : `${cell.day}, нет смены`
                     }
-                    className={`stash-hit relative flex h-8 flex-col items-center justify-center gap-px rounded-md text-[12px] tabular-nums transition sm:h-9 sm:text-[13px] ${
+                    className={`stash-hit relative flex h-11 flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 py-0.5 tabular-nums transition sm:h-12 ${
                       !hasShift
                         ? "cursor-default text-[var(--aura-muted)]/35"
                         : isOn
@@ -312,17 +312,25 @@ export function KmDayPanel({
                           : "bg-[var(--aura-amber)]/10 font-medium text-[#f0a65a]/90 ring-1 ring-inset ring-[var(--aura-amber)]/25 hover:bg-[var(--aura-amber)]/18"
                     }`}
                   >
-                    <span className="leading-none">{cell.day}</span>
+                    <span
+                      className={`leading-none ${
+                        hasShift && hintText
+                          ? "text-[11px] sm:text-[12px]"
+                          : "text-[12px] sm:text-[13px]"
+                      }`}
+                    >
+                      {cell.day}
+                    </span>
                     {hasShift && hintText ? (
                       <span
-                        className={`max-w-full truncate text-[10px] leading-none font-medium tracking-tight sm:text-[11px] ${
+                        className={`max-w-full truncate text-[14px] leading-none font-semibold tracking-tight sm:text-[15px] ${
                           hintMode === "salary"
                             ? isOn
-                              ? "text-emerald-200"
+                              ? "text-emerald-100"
                               : "text-emerald-300"
                             : isOn
-                              ? "text-[var(--aura-white)]/90"
-                              : "text-[var(--aura-white)]/75"
+                              ? "text-[var(--aura-white)]"
+                              : "text-[var(--aura-white)]/85"
                         }`}
                         aria-hidden
                       >
