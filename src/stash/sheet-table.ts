@@ -4,6 +4,7 @@ import {
   splitTitle,
   extractDocumentId,
   DEFAULT_PACK_GRAMS,
+  MAX_PARSED_SUPPLY_ROWS,
   type KnownBrand,
   type ParsedRow,
   type ParsedSheet,
@@ -238,7 +239,7 @@ export function parseSheetTable(text: string, brands: KnownBrand[]): ParsedSheet
       return {
         supplier,
         document: document || extractDocumentId(raw),
-        rows: rows.slice(0, 150),
+        rows: rows.slice(0, MAX_PARSED_SUPPLY_ROWS),
       };
     }
   }

@@ -5,7 +5,7 @@ import { parseSheetTable, pickRichestSheet } from "@/stash/sheet-table";
 import { fileToJpegs, filesToJpegs } from "@/components/stash/sheet-files";
 
 /** Bumped when client parse logic changes — visible in UI to confirm deploy. */
-export const SUPPLY_PARSE_VERSION = "parse-v6";
+export const SUPPLY_PARSE_VERSION = "parse-v7";
 
 function isTableFile(file: File) {
   const name = file.name.toLowerCase();
@@ -188,7 +188,7 @@ async function tryServerRead(images: string[]): Promise<ParsedSheet | null> {
 function brandHits(text: string) {
   return (
     text.match(
-      /sebero|себер|blackburn|блэкберн|deus|деус|jent|джент|darkside|дарксайд|musthave|мастхэв|spectrum|спектрум|trofimoff|трофимофф|overdose|овердоз|хулиган|hooligan|banger|бангер|satyr|сатир|sarma|сарма|kraken|кракен|wave|вейв/gi,
+      /sebero|себер|blackburn|блэкберн|deus|деус|jent|джент|dark\s*side|darkside|дарк\s*сайд|дарксайд|musthave|мастхэв|spectrum|спектрум|trofimoff|трофимофф|overdose|овердоз|хулиган|hooligan|banger|бангер|satyr|сатир|sarma|сарма|kraken|кракен|wave|вейв/gi,
     ) || []
   ).length;
 }

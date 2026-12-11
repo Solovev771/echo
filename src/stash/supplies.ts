@@ -6,7 +6,7 @@ import { id } from "./ids";
 import { isPackGrams, PACK_GRAMS_ERROR } from "./packs";
 import { supplies, supplyLines } from "./schema";
 
-export const MAX_SUPPLY_LINES = 200;
+export const MAX_SUPPLY_LINES = 400;
 export const MAX_LINE_GRAMS = 100_000;
 export const MAX_PACKS = 500;
 

@@ -1,5 +1,8 @@
 import { isPackGrams, type PackGrams } from "./packs";
 
+/** Soft cap for parsed invoice / sheet rows (upload + AI model). Prefer roomy. */
+export const MAX_PARSED_SUPPLY_ROWS = 400;
+
 export type KnownBrand = { id: string; name: string };
 
 export type ParsedRow = {
@@ -22,7 +25,8 @@ type BrandRule = { keys: string[]; canon: string };
 
 /** How a printed brand name lands on a warehouse brand. Longest key wins. */
 const BRAND_RULES: BrandRule[] = [
-  { keys: ["darkside", "дарксайд", "дарк сайд", "дарксаид"], canon: "Darkside" },
+  // "Dark Side" (spaced) is how 1C/Толстой prints it; keep glued "darkside" too.
+  { keys: ["dark side", "darkside", "дарксайд", "дарк сайд", "дарксаид"], canon: "Darkside" },
   { keys: ["blackburn", "блэкберн", "блекберн", "black burn", "blackbum"], canon: "BlackBurn" },
   { keys: ["сарма", "sarma"], canon: "Сарма" },
   { keys: ["sebero", "северо", "себера"], canon: "Sebero" },
@@ -50,8 +54,8 @@ const LINE_WORDS: { re: RegExp; name: string }[] = [
   { re: /(^|[^a-zа-яё])(?:classic|классик)(?=$|[^a-zа-яё])/i, name: "Classic" },
   { re: /(^|[^a-zа-яё])black(?=$|[^a-zа-яё])/i, name: "Black" },
   { re: /(^|[^a-zа-яё])саботаж(?=$|[^a-zа-яё])/i, name: "Саботаж" },
-  { re: /(^|[^a-zа-яё])экспириенс(?=$|[^a-zа-яё])/i, name: "Экспириенс" },
-  { re: /(^|[^a-zа-яё])(?:кор|kop|kor)(?=$|[^a-zа-яё])/i, name: "Кор" },
+  { re: /(^|[^a-zа-яё])(?:xperience|экспириенс)(?=$|[^a-zа-яё])/i, name: "Экспириенс" },
+  { re: /(^|[^a-zа-яё])(?:core|кор|kop|kor)(?=$|[^a-zа-яё])/i, name: "Кор" },
   { re: /(^|[^a-zа-яё])cigar(?=$|[^a-zа-яё])/i, name: "Cigar" },
   { re: /(^|[^a-zа-яё])medium(?=$|[^a-zа-яё])/i, name: "Medium" },
   { re: /(^|[^a-zа-яё])seco(?=$|[^a-zа-яё])/i, name: "Seco" },
@@ -551,7 +555,7 @@ export function parseSupplyText(text: string, brands: KnownBrand[]): ParsedSheet
   return {
     supplier: supplierHit ? `ООО «${supplierHit[1].trim()}»` : "",
     document: extractDocumentId(text),
-    rows: rows.slice(0, 150),
+    rows: rows.slice(0, MAX_PARSED_SUPPLY_ROWS),
   };
 }
 
@@ -591,7 +595,7 @@ export function rowsFromModel(rows: ModelRow[], brands: KnownBrand[]): ParsedRow
       priceKopecks: Math.round(priceRub * 100),
     });
   }
-  return out.slice(0, 80);
+  return out.slice(0, MAX_PARSED_SUPPLY_ROWS);
 }
 
 export function rowReady(row: ParsedRow): boolean {
