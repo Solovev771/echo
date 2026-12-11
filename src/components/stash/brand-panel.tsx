@@ -5,6 +5,7 @@ import { ArrowDownWideNarrow, ArrowUpNarrowWide, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { SearchInput } from "@/components/stash/brand-table";
 import { FlavorControls, PackPicker } from "@/components/stash/flavor-actions";
+import { sortByStockGrams, type GramsSortDir } from "@/stash/grams-sort";
 import { formatPerGram, formatPrice, parsePriceKopecks } from "@/stash/packs";
 import { stockLevel, type StockLevel } from "@/stash/stock-level";
 
@@ -19,7 +20,7 @@ type FlavorRow = {
 
 type Filter = "all" | "order" | Exclude<StockLevel, "ok">;
 /** Sort shelf by available grams — never by price. */
-type GramsSort = "default" | "desc" | "asc";
+type GramsSort = "default" | GramsSortDir;
 
 /** Keep in sync with ORDER_LIST_MAX_GRAMS */
 const ORDER_MAX_G = 100;
@@ -97,9 +98,8 @@ export function BrandPanel({
       );
     });
     if (gramsSort === "default") return filtered;
-    return [...filtered].sort((a, b) =>
-      gramsSort === "desc" ? b.grams - a.grams : a.grams - b.grams,
-    );
+    // desc = high→low, asc = low→high (numeric grams only)
+    return sortByStockGrams(filtered, (f) => f.grams, gramsSort);
   }, [initialFlavors, q, filter, lineFilter, lowGrams, gramsSort]);
 
   const pageCount = Math.max(1, Math.ceil(flavors.length / pageSize));

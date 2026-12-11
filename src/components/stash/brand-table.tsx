@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { compareStockGrams, type GramsSortDir } from "@/stash/grams-sort";
 import { formatGrams } from "@/stash/stock-level";
 
 export type BrandRow = {
@@ -33,7 +34,7 @@ const COLUMNS: { key: SortKey; label: string; align: "left" | "right" | "center"
 
 export function BrandTable({ venueSlug, rows }: { venueSlug: string; rows: BrandRow[] }) {
   const [q, setQ] = useState("");
-  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 } | null>(null);
+  const [sort, setSort] = useState<{ key: SortKey; dir: GramsSortDir } | null>(null);
 
   const visible = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -41,6 +42,12 @@ export function BrandTable({ venueSlug, rows }: { venueSlug: string; rows: Brand
       ? rows.filter((r) => r.name.toLowerCase().includes(needle))
       : rows;
     if (!sort) return filtered;
+    if (sort.key === "totalGrams") {
+      // Mobile «Больше → меньше» / «Меньше → больше» and desktop column: grams only.
+      return [...filtered].sort((a, b) =>
+        compareStockGrams(a.totalGrams, b.totalGrams, sort.dir),
+      );
+    }
     return [...filtered].sort((a, b) => {
       const av = a[sort.key];
       const bv = b[sort.key];
@@ -48,27 +55,29 @@ export function BrandTable({ venueSlug, rows }: { venueSlug: string; rows: Brand
         typeof av === "string"
           ? av.localeCompare(bv as string, "ru")
           : (av as number) - (bv as number);
-      return cmp * sort.dir;
+      // Non-grams columns keep legacy 1 | -1 multiplier.
+      return cmp * (sort.dir === "asc" ? 1 : -1);
     });
   }, [rows, q, sort]);
 
   function toggleSort(key: SortKey) {
     setSort((prev) => {
-      if (!prev || prev.key !== key) return { key, dir: key === "name" ? 1 : -1 };
-      if (prev.dir === (key === "name" ? 1 : -1)) return { key, dir: prev.dir === 1 ? -1 : 1 };
+      const first: GramsSortDir = key === "name" ? "asc" : "desc";
+      if (!prev || prev.key !== key) return { key, dir: first };
+      if (prev.dir === first) return { key, dir: first === "asc" ? "desc" : "asc" };
       return null;
     });
   }
 
-  function setGramsSort(dir: 1 | -1) {
+  function setGramsSort(dir: GramsSortDir) {
     setSort((prev) => {
       if (prev?.key === "totalGrams" && prev.dir === dir) return null;
       return { key: "totalGrams", dir };
     });
   }
 
-  const gramsDesc = sort?.key === "totalGrams" && sort.dir === -1;
-  const gramsAsc = sort?.key === "totalGrams" && sort.dir === 1;
+  const gramsDesc = sort?.key === "totalGrams" && sort.dir === "desc";
+  const gramsAsc = sort?.key === "totalGrams" && sort.dir === "asc";
 
   return (
     <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#121110]/85">
@@ -83,7 +92,7 @@ export function BrandTable({ venueSlug, rows }: { venueSlug: string; rows: Brand
             type="button"
             aria-pressed={gramsDesc}
             title="По убыванию количества"
-            onClick={() => setGramsSort(-1)}
+            onClick={() => setGramsSort("desc")}
             className={`stash-hit flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg border border-transparent px-2 text-sm ${
               gramsDesc
                 ? "border-[var(--aura-amber)]/35 bg-[var(--aura-amber)]/20 text-[#f0a65a] ring-1 ring-inset ring-[var(--aura-amber)]/40"
@@ -97,7 +106,7 @@ export function BrandTable({ venueSlug, rows }: { venueSlug: string; rows: Brand
             type="button"
             aria-pressed={gramsAsc}
             title="По нарастанию количества"
-            onClick={() => setGramsSort(1)}
+            onClick={() => setGramsSort("asc")}
             className={`stash-hit flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg border border-transparent px-2 text-sm ${
               gramsAsc
                 ? "border-[var(--aura-amber)]/35 bg-[var(--aura-amber)]/20 text-[#f0a65a] ring-1 ring-inset ring-[var(--aura-amber)]/40"
@@ -137,7 +146,7 @@ export function BrandTable({ venueSlug, rows }: { venueSlug: string; rows: Brand
                     >
                       {col.label}
                       {active ? (
-                        sort.dir === 1 ? (
+                        sort.dir === "asc" ? (
                           <ArrowUp className="size-3" aria-hidden />
                         ) : (
                           <ArrowDown className="size-3" aria-hidden />
