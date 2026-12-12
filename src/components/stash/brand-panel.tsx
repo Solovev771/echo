@@ -37,8 +37,9 @@ const GRAMS_SORTS: { key: GramsSort; label: string; short: string; Icon: typeof 
   { key: "asc", label: "По нарастанию количества", short: "Меньше → больше", Icon: ArrowUpNarrowWide },
 ];
 
-/** How many positions one page lists. Five is a phone screen; ten is a laptop screen. */
+/** Page sizes. Default 10 fills a dense phone fold after chrome; 5 stays available. */
 const PAGE_SIZES = [5, 10, 20, 50] as const;
+const DEFAULT_PAGE_SIZE: (typeof PAGE_SIZES)[number] = 10;
 
 export function BrandPanel({
   venueSlug,
@@ -59,7 +60,7 @@ export function BrandPanel({
   const [pack, setPack] = useState(0);
   const [price, setPrice] = useState("");
   const [lineFilter, setLineFilter] = useState("all");
-  const [pageSize, setPageSize] = useState<(typeof PAGE_SIZES)[number]>(5);
+  const [pageSize, setPageSize] = useState<(typeof PAGE_SIZES)[number]>(DEFAULT_PAGE_SIZE);
   const [page, setPage] = useState(0);
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState("");
@@ -150,7 +151,7 @@ export function BrandPanel({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3 md:space-y-4">
       <div className="rounded-2xl border border-white/10 bg-[#121110]/85">
         <button
           type="button"
@@ -334,27 +335,32 @@ export function BrandPanel({
               {visibleFlavors.map((flavor) => (
                 <li
                   key={flavor.id}
-                  className="stash-row flex items-center gap-2 border-t border-white/6 px-4 py-2.5 md:grid md:grid-cols-[minmax(0,1fr)_6rem_auto] md:gap-4"
+                  className="stash-row flex items-center gap-1.5 border-t border-white/6 px-3 py-1.5 md:grid md:grid-cols-[minmax(0,1fr)_6rem_auto] md:gap-4 md:px-4 md:py-2.5"
                 >
                   <span className="min-w-0 flex-1">
                     {flavor.lineName ? (
-                      <span className="block truncate text-[11px] tracking-[0.08em] text-[var(--aura-muted)] uppercase">
+                      <span className="mb-0.5 hidden truncate text-[11px] tracking-[0.08em] text-[var(--aura-muted)] uppercase md:block">
                         {flavor.lineName}
                       </span>
                     ) : (
-                      <span className="block text-[11px] text-[var(--aura-amber)]">Без линейки</span>
+                      <span className="mb-0.5 hidden text-[11px] text-[var(--aura-amber)] md:block">
+                        Без линейки
+                      </span>
                     )}
-                    <span className="line-clamp-2 text-sm font-medium break-words md:truncate">
-                      {flavor.name}
-                    </span>
-                    <span className="block text-xs text-[var(--aura-muted)] tabular-nums">
+                    <span className="truncate text-sm font-medium">{flavor.name}</span>
+                    <span className="mt-0.5 block truncate text-[11px] text-[var(--aura-muted)] tabular-nums md:text-xs">
+                      {flavor.lineName ? (
+                        <span className="md:hidden">{flavor.lineName} · </span>
+                      ) : (
+                        <span className="text-[var(--aura-amber)] md:hidden">без лин. · </span>
+                      )}
                       {flavor.packGrams ? (
                         <>
                           {flavor.packGrams}
                           <span className="ml-0.5 font-black tracking-tight text-[#f0a65a]/85">Г</span>
                         </>
                       ) : (
-                        "грамовка не указана"
+                        "грамовка ?"
                       )}
                       {" · "}
                       {formatPrice(flavor.priceKopecks)}
@@ -370,14 +376,14 @@ export function BrandPanel({
           </>
         )}
 
-        <div className="flex flex-col gap-3 border-t border-white/8 px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-2 border-t border-white/8 px-2.5 py-2 sm:flex-row sm:items-center sm:justify-between md:gap-3 md:px-3 md:py-3">
           <p className="text-xs text-[var(--aura-muted)]">
             {flavors.length === 0
               ? "Нет позиций"
               : `${pageStart + 1}–${pageStart + visibleFlavors.length} из ${flavors.length}`}
           </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1" role="group" aria-label="Сколько позиций на странице">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex items-center gap-0.5" role="group" aria-label="Сколько позиций на странице">
               {PAGE_SIZES.map((size) => (
                 <button
                   key={size}

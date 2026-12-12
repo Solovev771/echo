@@ -81,7 +81,7 @@ export function BrandTable({ venueSlug, rows }: { venueSlug: string; rows: Brand
 
   return (
     <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#121110]/85">
-      <div className="space-y-2 border-b border-white/8 p-3 md:space-y-0 md:p-4">
+      <div className="space-y-1.5 border-b border-white/8 p-2.5 md:space-y-0 md:p-4">
         <SearchInput value={q} onChange={setQ} placeholder="Поиск по бренду" />
         <div
           className="flex gap-1.5 md:hidden"
@@ -209,16 +209,18 @@ export function BrandTable({ venueSlug, rows }: { venueSlug: string; rows: Brand
       <ul className="md:hidden">
         {visible.map((row, i) => (
           <li key={row.id} className={i > 0 ? "border-t border-white/6" : undefined}>
-            <div className="stash-row flex min-h-14 items-center gap-2 px-4 py-3">
+            <div className="stash-row flex min-h-11 items-center gap-1.5 px-2.5 py-1">
               <a
                 href={`/stash/${venueSlug}/${row.id}`}
-                className="stash-hit min-h-11 min-w-0 flex-1 rounded-lg border border-transparent py-1"
+                className="stash-hit flex min-h-11 min-w-0 flex-1 items-center rounded-lg border border-transparent px-1.5"
               >
-                <span className="block truncate font-semibold">{row.name}</span>
-                <span className="block text-xs text-[var(--aura-muted)] tabular-nums">
-                  {row.flavorCount
-                    ? `${row.flavorCount} поз. · ${formatGrams(row.totalGrams)}`
-                    : "Нет ароматов"}
+                <span className="flex min-w-0 items-baseline gap-1.5">
+                  <span className="truncate text-sm font-semibold">{row.name}</span>
+                  <span className="shrink-0 text-[11px] text-[var(--aura-muted)] tabular-nums">
+                    {row.flavorCount
+                      ? `${row.flavorCount} · ${formatGrams(row.totalGrams)}`
+                      : "пусто"}
+                  </span>
                 </span>
               </a>
               {row.orderCount > 0 ? (
@@ -243,12 +245,12 @@ export function BrandTable({ venueSlug, rows }: { venueSlug: string; rows: Brand
       </ul>
 
       {visible.length === 0 ? (
-        <p className="px-4 py-8 text-center text-sm text-[var(--aura-muted)]">
+        <p className="px-3 py-6 text-center text-sm text-[var(--aura-muted)]">
           Ничего не нашлось по запросу «{q.trim()}».
         </p>
       ) : null}
 
-      <div className="border-t border-white/8 px-4 py-3 text-xs text-[var(--aura-muted)]">
+      <div className="border-t border-white/8 px-3 py-2 text-xs text-[var(--aura-muted)]">
         Всего: {visible.length}
         {visible.length !== rows.length ? ` из ${rows.length}` : ""}
       </div>

@@ -78,8 +78,8 @@ export default async function BrandPage({
   const attention = rows.filter((r) => stockLevel(r.grams, lowGrams) !== "ok").length;
 
   return (
-    <div className="space-y-5 md:space-y-6">
-      <header className="space-y-3">
+    <div className="space-y-3 md:space-y-6">
+      <header className="space-y-2 md:space-y-3">
         <div className="flex items-center justify-between gap-2">
           <a
             href={`/stash/${slug}`}
@@ -111,20 +111,29 @@ export default async function BrandPage({
           </div>
         </div>
         <div>
-          <p className="text-[11px] tracking-[0.28em] text-[#f0a65a] uppercase">{venue.name}</p>
-          <h1 className="mt-1 text-2xl font-semibold md:text-3xl">{brand.name}</h1>
+          <p className="text-[10px] tracking-[0.22em] text-[#f0a65a] uppercase md:text-[11px] md:tracking-[0.28em]">
+            {venue.name}
+          </p>
+          <h1 className="mt-0.5 text-xl font-semibold md:mt-1 md:text-3xl">{brand.name}</h1>
         </div>
       </header>
 
-      <div className="grid grid-cols-3 gap-2 md:gap-3">
-        <StatCard icon={Package} label="Позиций" value={String(rows.length)} />
-        <StatCard icon={Scale} label="На складе" value={formatGrams(totalGrams)} tone="green" />
+      <div className="grid grid-cols-3 gap-1.5 md:gap-3">
+        <StatCard icon={Package} label="Позиций" value={String(rows.length)} dense />
+        <StatCard
+          icon={Scale}
+          label="На складе"
+          value={formatGrams(totalGrams)}
+          tone="green"
+          dense
+        />
         <StatCard
           icon={AlertTriangle}
           label="Мало / нет"
           value={String(attention)}
           tone="amber"
           href={`#zakaz`}
+          dense
         />
       </div>
 
@@ -134,9 +143,10 @@ export default async function BrandPage({
         brandName={brand.name}
         total={orderStats.total}
         brandCount={orderStats.brandCount}
+        dense
       />
-      <p className="text-center text-xs text-[var(--aura-muted)]">
-        Общий заказ по всей точке —{" "}
+      <p className="-mt-1 text-center text-[11px] text-[var(--aura-muted)] md:text-xs">
+        Общий заказ —{" "}
         <a href={`/stash/${slug}/low#zakaz`} className="text-[#f0a65a] hover:underline">
           Заканчивается → Заказ
         </a>

@@ -302,7 +302,8 @@ export function StashShell({
           ) : null}
         </header>
 
-        <main className="mx-auto w-full max-w-6xl min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-4 pt-5 pb-5 md:mx-0 md:max-w-none md:flex-none md:overflow-visible md:px-6 md:pt-7 md:pb-10 xl:px-8 xl:pt-8 xl:pb-12">
+        {/* Padding only — keep flex h-dvh + in-flow bottom nav from mobile nav fix. */}
+        <main className="mx-auto w-full max-w-6xl min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3 pt-3 pb-3 md:mx-0 md:max-w-none md:flex-none md:overflow-visible md:px-6 md:pt-7 md:pb-10 xl:px-8 xl:pt-8 xl:pb-12">
           {children}
         </main>
 

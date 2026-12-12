@@ -13,6 +13,7 @@ export function OrderListCard({
   brandCount,
   brandId,
   brandName,
+  dense = false,
 }: {
   venueSlug: string;
   total: number;
@@ -20,6 +21,8 @@ export function OrderListCard({
   /** When set, list is only this brand. */
   brandId?: string;
   brandName?: string;
+  /** Phone brand shelf: shorter copy; keep CTAs at h-11 (≥44). */
+  dense?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -73,20 +76,24 @@ export function OrderListCard({
   return (
     <section
       id="zakaz"
-      className="scroll-mt-24 overflow-hidden rounded-2xl border border-[#f0a65a]/35 bg-[#121110]/85"
+      className={`scroll-mt-24 overflow-hidden border border-[#f0a65a]/35 bg-[#121110]/85 ${
+        dense ? "rounded-xl" : "rounded-2xl"
+      }`}
     >
-      <div className="border-b border-white/8 px-4 py-3.5">
-        <h2 className="font-semibold">{title}</h2>
-        <p className="mt-1 text-sm text-[var(--aura-muted)]">{hint}</p>
-        <p className="mt-2 text-xs text-[var(--aura-muted)]">
-          {total === 0
-            ? "Сейчас заказывать нечего"
-            : brandId
-              ? `${total} поз. в этом бренде`
-              : `${total} поз. · ${brandCount} бренд.`}
-        </p>
+      <div className={`border-b border-white/8 ${dense ? "px-3 py-2" : "px-4 py-3.5"}`}>
+        <div className="flex items-baseline justify-between gap-2">
+          <h2 className={`font-semibold ${dense ? "text-sm" : ""}`}>{title}</h2>
+          <p className="shrink-0 text-xs text-[var(--aura-muted)] tabular-nums">
+            {total === 0
+              ? "пусто"
+              : brandId
+                ? `${total} поз.`
+                : `${total} · ${brandCount} бр.`}
+          </p>
+        </div>
+        {dense ? null : <p className="mt-1 text-sm text-[var(--aura-muted)]">{hint}</p>}
       </div>
-      <div className="flex flex-wrap gap-2 px-4 py-3">
+      <div className={`flex flex-wrap gap-1.5 ${dense ? "px-2.5 py-2" : "gap-2 px-4 py-3"}`}>
         <button
           type="button"
           onClick={copyAll}
@@ -122,9 +129,9 @@ export function OrderListCard({
           </button>
         ) : null}
       </div>
-      {error ? <p className="px-4 pb-2 text-sm text-red-400">{error}</p> : null}
+      {error ? <p className="px-3 pb-2 text-sm text-red-400 md:px-4">{error}</p> : null}
       {preview ? (
-        <pre className="max-h-80 overflow-auto border-t border-white/8 bg-black/35 px-4 py-3 font-mono text-[12px] leading-relaxed whitespace-pre-wrap text-[var(--aura-white)]/90">
+        <pre className="max-h-80 overflow-auto border-t border-white/8 bg-black/35 px-3 py-2.5 font-mono text-[12px] leading-relaxed whitespace-pre-wrap text-[var(--aura-white)]/90 md:px-4 md:py-3">
           {preview}
         </pre>
       ) : null}

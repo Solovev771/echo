@@ -70,11 +70,13 @@ export default async function VenueBrandsPage({
   const attention = lowCount + outCount;
 
   return (
-    <div className="space-y-5 md:space-y-6">
+    <div className="space-y-3 md:space-y-6">
       <header>
-        <p className="text-[11px] tracking-[0.28em] text-[#f0a65a] uppercase">{venue.name}</p>
-        <div className="mt-1 flex flex-col gap-3 min-[420px]:flex-row min-[420px]:items-center min-[420px]:justify-between">
-          <h1 className="text-2xl font-semibold md:text-3xl">Склад</h1>
+        <p className="text-[10px] tracking-[0.22em] text-[#f0a65a] uppercase md:text-[11px] md:tracking-[0.28em]">
+          {venue.name}
+        </p>
+        <div className="mt-0.5 flex flex-col gap-2 min-[420px]:flex-row min-[420px]:items-center min-[420px]:justify-between md:mt-1 md:gap-3">
+          <h1 className="text-xl font-semibold md:text-3xl">Склад</h1>
           <div className="flex flex-wrap gap-2">
             {user.role === "admin" ? <AddBrandButton venueSlug={venue.slug} /> : null}
             {/* Phone: Инвентаризация / Заказ live in Ещё — keep header to Поставка only. */}
@@ -101,24 +103,26 @@ export default async function VenueBrandsPage({
             </a>
           </div>
         </div>
-        <p className="mt-1 text-sm text-[var(--aura-muted)]">
+        <p className="mt-1 hidden text-sm text-[var(--aura-muted)] md:block">
           Остатки табака по брендам. Откройте бренд, чтобы списать или пополнить.
           {lowGrams ? ` «Мало» — меньше ${lowGrams} г.` : ""}
         </p>
       </header>
 
-      <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4 md:gap-3">
-        <StatCard icon={Layers} label="Брендов" value={String(brandCount)} />
+      <div className="grid grid-cols-2 gap-1.5 md:grid-cols-4 md:gap-3">
+        <StatCard icon={Layers} label="Брендов" value={String(brandCount)} dense />
         <StatCard
           icon={Package}
           label="Позиций"
           value={flavorCount.toLocaleString("ru-RU")}
+          dense
         />
         <StatCard
           icon={Scale}
           label="На складе"
           value={formatGrams(totalGrams)}
           tone="green"
+          dense
         />
         <StatCard
           icon={AlertTriangle}
@@ -126,6 +130,7 @@ export default async function VenueBrandsPage({
           value={attention.toLocaleString("ru-RU")}
           tone="amber"
           href={`/stash/${venue.slug}/low`}
+          dense
         />
       </div>
 
