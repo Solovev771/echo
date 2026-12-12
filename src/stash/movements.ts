@@ -79,6 +79,7 @@ export async function applyStockChange({
 
   // One write transaction: concurrent changes from several phones must not
   // overwrite each other (read-then-write loses updates over Turso's network).
+  // Journal only when grams actually change — −pack at 0 г used to write «0→0 расход».
   const results = await raw().batch(
     [
       {
@@ -90,7 +91,7 @@ export async function applyStockChange({
         sql: `INSERT INTO movements (id, venue_id, flavor_id, flavor_name, brand_id, brand_name,
                 user_id, user_name, kind, delta, grams_after, note, created_at)
               SELECT ?, venue_id, flavor_id, ?, ?, ?, ?, ?, ?, ${nextExpr} - grams, ${nextExpr}, ?, ?
-              FROM stock WHERE ${where}`,
+              FROM stock WHERE ${where} AND (${nextExpr} - grams) != 0`,
         args: [
           movementId,
           flavor.name,
@@ -99,12 +100,13 @@ export async function applyStockChange({
           user.id,
           user.name,
           kind,
-          amount,
-          amount,
+          amount, // delta expr
+          amount, // grams_after expr
           note?.trim() || null,
           now,
           venueId,
           flavor.id,
+          amount, // no-op guard expr
         ],
       },
       {
@@ -115,14 +117,22 @@ export async function applyStockChange({
         sql: "SELECT delta, grams_after FROM movements WHERE id = ?",
         args: [movementId],
       },
+      {
+        sql: `SELECT grams FROM stock WHERE ${where}`,
+        args: [venueId, flavor.id],
+      },
     ],
     "write",
   );
 
   const journal = results[3].rows[0];
-  const after = Number(journal?.grams_after ?? 0);
-  const before = after - Number(journal?.delta ?? 0);
-  return { before, after, kind };
+  if (journal) {
+    const after = Number(journal.grams_after ?? 0);
+    const before = after - Number(journal.delta ?? 0);
+    return { before, after, kind };
+  }
+  const gramsNow = Number(results[4].rows[0]?.grams ?? 0);
+  return { before: gramsNow, after: gramsNow, kind };
 }
 
 export type MovementRow = typeof movements.$inferSelect;

@@ -66,20 +66,24 @@ export function StockStepper({
   disabled,
   onAdjust,
   packGrams,
+  grams = 0,
 }: {
   disabled?: boolean;
   onAdjust: (delta: number) => void;
   /** When set, each tap adds or removes one pack of this size. */
   packGrams?: number;
+  /** Current stock — minus is disabled at 0 so we don't POST no-op «расход». */
+  grams?: number;
 }) {
   const fromPack = packGrams && packGrams > 0 ? packGrams : 0;
   const step = fromPack || DEFAULT_STEP_GRAMS;
   const labelUnit = fromPack ? `1 пачку, ${step} г` : `${step} г (грамовка не указана)`;
+  const canSubtract = grams > 0;
   return (
     <div className="flex shrink-0 items-center gap-1.5">
       <button
         type="button"
-        disabled={disabled}
+        disabled={disabled || !canSubtract}
         onClick={() => onAdjust(-step)}
         className="stash-hit flex h-11 min-w-11 items-center justify-center gap-0.5 rounded-lg border border-white/20 bg-white/5 px-2 text-xs text-[var(--aura-white)]/90 disabled:opacity-40 md:h-8 md:min-w-8"
         aria-label={`Списать ${labelUnit}`}

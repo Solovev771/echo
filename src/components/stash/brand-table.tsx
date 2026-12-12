@@ -231,7 +231,15 @@ export function BrandTable({ venueSlug, rows }: { venueSlug: string; rows: Brand
                   Заказ {row.orderCount}
                 </a>
               ) : null}
-              {row.attention > 0 ? <AttentionBadge count={row.attention} /> : null}
+              {row.attention > 0 ? (
+                <a
+                  href={`/stash/${venueSlug}/${row.id}`}
+                  aria-label={`Мало / нет: ${row.attention}, открыть ${row.name}`}
+                  className="stash-hit flex size-11 shrink-0 items-center justify-center rounded-lg border border-transparent"
+                >
+                  <AttentionBadge count={row.attention} />
+                </a>
+              ) : null}
               <a
                 href={`/stash/${venueSlug}/${row.id}`}
                 aria-label={`Открыть ${row.name}`}

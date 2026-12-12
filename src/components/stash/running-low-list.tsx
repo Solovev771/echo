@@ -132,6 +132,7 @@ export function RunningLowList({
                   <StockStepper
                     disabled={busy === row.flavorId}
                     packGrams={row.packGrams}
+                    grams={row.grams}
                     onAdjust={(delta) => step(row, delta)}
                   />
                 </li>

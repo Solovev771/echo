@@ -49,10 +49,11 @@ export function OrderListCard({
     setBusy(true);
     try {
       const text = preview ?? (await loadText());
-      if (!preview) setPreview(text);
       await navigator.clipboard.writeText(text);
+      // Preview + label only after clipboard succeeds (phone QA: avoid silent «spinner → same icon»).
+      if (!preview) setPreview(text);
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
+      window.setTimeout(() => setCopied(false), 3500);
     } catch {
       setError("Не удалось скопировать — скачайте файл");
     } finally {

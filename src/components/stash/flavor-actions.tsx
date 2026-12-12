@@ -437,6 +437,7 @@ export function FlavorControls({
         <StockStepper
           disabled={busy === flavor.id}
           packGrams={flavor.packGrams}
+          grams={grams}
           onAdjust={step}
         />
         <DropdownMenu>
