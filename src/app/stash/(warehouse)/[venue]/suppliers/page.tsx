@@ -47,7 +47,7 @@ export default async function SuppliersPage({
           </div>
           <HardNavLink
             href={`/stash/${slug}/supplies`}
-            className="stash-hit inline-flex h-10 items-center gap-1.5 rounded-xl border border-white/12 bg-white/5 px-3 text-sm"
+            className="stash-hit inline-flex h-11 items-center gap-1.5 rounded-xl border border-white/12 bg-white/5 px-3 text-sm md:h-10"
           >
             <Truck className="size-3.5" aria-hidden />
             К поставкам

@@ -101,7 +101,7 @@ function NewSupplyLink({ slug, className = "" }: { slug: string; className?: str
   return (
     <a
       href={`/stash/${slug}/supplies/new`}
-      className={`flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-[var(--aura-glow)] px-4 text-sm font-semibold text-black transition hover:brightness-110 active:scale-[0.98] md:h-10 ${className}`}
+      className={`stash-hit flex h-11 shrink-0 items-center gap-1.5 rounded-xl border border-transparent bg-[var(--aura-glow)] px-4 text-sm font-semibold text-black transition hover:brightness-110 active:scale-[0.98] md:h-10 ${className}`}
     >
       <Plus className="size-4" aria-hidden />
       Поставка

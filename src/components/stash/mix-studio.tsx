@@ -233,7 +233,7 @@ export function MixStudio({
           type="button"
           disabled={busy !== "" || stock.length === 0}
           onClick={openCreate}
-          className="flex h-11 flex-1 items-center justify-center rounded-xl bg-[var(--aura-glow)] text-sm font-semibold text-black transition hover:brightness-110 active:scale-[0.98] disabled:opacity-60"
+          className="stash-hit flex h-11 flex-1 items-center justify-center rounded-xl border border-transparent bg-[var(--aura-glow)] text-sm font-semibold text-black transition hover:brightness-110 active:scale-[0.98] disabled:opacity-60"
         >
           Собрать из склада
         </button>
@@ -241,7 +241,7 @@ export function MixStudio({
           type="button"
           disabled={busy !== ""}
           onClick={() => send({ action: "generate" }, "generate")}
-          className="flex h-11 flex-1 items-center justify-center rounded-xl bg-white/10 text-sm font-medium transition hover:bg-white/15 disabled:opacity-60"
+          className="stash-hit flex h-11 flex-1 items-center justify-center rounded-xl border border-transparent bg-white/10 text-sm font-medium transition hover:bg-white/15 disabled:opacity-60"
         >
           {busy === "generate" ? "Собираю…" : "Авто-микс"}
         </button>
@@ -292,7 +292,7 @@ export function MixStudio({
                     type="button"
                     disabled={busy !== "" || !canServe}
                     onClick={() => send({ action: "serve", mixId: mix.id }, `serve-${mix.id}`)}
-                    className="h-10 rounded-xl bg-[var(--aura-glow)]/90 px-3 text-sm font-semibold text-black transition hover:brightness-110 disabled:opacity-60"
+                    className="stash-hit h-11 rounded-xl border border-transparent bg-[var(--aura-glow)]/90 px-3 text-sm font-semibold text-black transition hover:brightness-110 disabled:opacity-60 md:h-10"
                   >
                     {busy === `serve-${mix.id}` ? "Списываю…" : "Списать чашу"}
                   </button>
@@ -301,7 +301,7 @@ export function MixStudio({
                       type="button"
                       disabled={busy !== "" || stock.length === 0}
                       onClick={() => openEdit(mix)}
-                      className="h-10 rounded-xl bg-white/10 px-3 text-sm font-medium transition hover:bg-white/15 disabled:opacity-60"
+                      className="stash-hit h-11 rounded-xl border border-transparent bg-white/10 px-3 text-sm font-medium transition hover:bg-white/15 disabled:opacity-60 md:h-10"
                     >
                       Состав
                     </button>
@@ -313,7 +313,7 @@ export function MixStudio({
                           type="button"
                           disabled={busy !== ""}
                           onClick={() => send({ action: "publish", mixId: mix.id }, mix.id)}
-                          className="h-10 rounded-xl bg-white/10 px-3 text-sm font-medium transition hover:bg-white/15 disabled:opacity-60"
+                          className="stash-hit h-11 rounded-xl border border-transparent bg-white/10 px-3 text-sm font-medium transition hover:bg-white/15 disabled:opacity-60 md:h-10"
                         >
                           На меню
                         </button>
@@ -322,7 +322,7 @@ export function MixStudio({
                           type="button"
                           disabled={busy !== ""}
                           onClick={() => send({ action: "hide", mixId: mix.id }, mix.id)}
-                          className="h-10 rounded-xl bg-white/10 px-3 text-sm font-medium transition hover:bg-white/15 disabled:opacity-60"
+                          className="stash-hit h-11 rounded-xl border border-transparent bg-white/10 px-3 text-sm font-medium transition hover:bg-white/15 disabled:opacity-60 md:h-10"
                         >
                           Снять с меню
                         </button>
@@ -332,7 +332,7 @@ export function MixStudio({
                           type="button"
                           disabled={busy !== ""}
                           onClick={() => send({ action: "remove", mixId: mix.id }, `remove-${mix.id}`)}
-                          className="h-10 rounded-xl px-3 text-sm text-[var(--aura-muted)] transition hover:bg-white/8 hover:text-red-300 disabled:opacity-60"
+                          className="stash-hit h-11 rounded-xl border border-transparent px-3 text-sm text-[var(--aura-muted)] transition hover:bg-white/8 hover:text-red-300 disabled:opacity-60 md:h-10"
                         >
                           Удалить
                         </button>
@@ -415,7 +415,7 @@ export function MixStudio({
                 <button
                   type="button"
                   onClick={() => setLines((prev) => [...prev, emptyLine()])}
-                  className="h-10 w-full rounded-xl border border-dashed border-white/15 text-sm text-[var(--aura-muted)] transition hover:border-white/25 hover:text-[var(--aura-white)]"
+                  className="stash-hit flex h-11 w-full items-center justify-center rounded-xl border border-dashed border-white/15 text-sm text-[var(--aura-muted)] transition hover:border-white/25 hover:text-[var(--aura-white)]"
                 >
                   + Позиция
                 </button>

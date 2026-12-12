@@ -102,7 +102,7 @@ export function ErrorText({ children }: { children: React.ReactNode }) {
 
 export const menuContentClass = "min-w-48 rounded-xl border border-white/10 bg-[#171513] p-1 ring-0";
 export const menuItemClass =
-  "stash-hit min-h-10 gap-2.5 rounded-lg border border-transparent px-2.5 text-sm text-[var(--aura-white)] focus:bg-white/8 focus:text-[var(--aura-white)] md:min-h-9";
+  "stash-hit min-h-11 gap-2.5 rounded-lg border border-transparent px-2.5 text-sm text-[var(--aura-white)] focus:bg-white/8 focus:text-[var(--aura-white)] md:min-h-9";
 export const menuDangerClass = `${menuItemClass} text-red-300 focus:bg-red-500/15 focus:text-red-300`;
 
 /** JSON request that refreshes server data on success. */

@@ -63,6 +63,8 @@ export function BrandPanel({
   const [page, setPage] = useState(0);
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState("");
+  /** Phone: keep «Новая позиция» collapsed so shelf list is above the fold. */
+  const [addOpen, setAddOpen] = useState(false);
 
   const counts = useMemo(() => {
     const c = { all: initialFlavors.length, order: 0, low: 0, out: 0 };
@@ -149,62 +151,78 @@ export function BrandPanel({
 
   return (
     <div className="space-y-4">
-      <form
-        onSubmit={addFlavor}
-        className="space-y-3 rounded-2xl border border-white/10 bg-[#121110]/85 p-3"
-      >
-        <p className="px-1 text-[11px] tracking-[0.16em] text-[var(--aura-muted)] uppercase">
-          Новая позиция
-        </p>
-        <div className="grid gap-2 sm:grid-cols-2">
-          <input
-            value={lineName}
-            onChange={(e) => setLineName(e.target.value)}
-            placeholder="Линейка, например Core"
-            list="brand-lines"
-            required
-            maxLength={40}
-            className="h-11 rounded-xl border border-white/12 bg-black/40 px-3 text-base outline-none placeholder:text-[var(--aura-muted)]/70 focus:border-[var(--aura-amber)] md:h-10 md:text-sm"
+      <div className="rounded-2xl border border-white/10 bg-[#121110]/85">
+        <button
+          type="button"
+          aria-expanded={addOpen}
+          onClick={() => setAddOpen((v) => !v)}
+          className="stash-hit flex min-h-11 w-full items-center justify-between gap-2 rounded-2xl border border-transparent px-3 py-2.5 text-left md:hidden"
+        >
+          <span className="text-[11px] tracking-[0.16em] text-[var(--aura-muted)] uppercase">
+            Новая позиция
+          </span>
+          <Plus
+            className={`size-4 text-[#f0a65a] transition ${addOpen ? "rotate-45" : ""}`}
+            aria-hidden
           />
-          <datalist id="brand-lines">
-            {lineOptions.map((line) => (
-              <option key={line} value={line} />
-            ))}
-          </datalist>
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Аромат"
-            required
-            maxLength={80}
-            className="h-11 rounded-xl border border-white/12 bg-black/40 px-3 text-base outline-none placeholder:text-[var(--aura-muted)]/70 focus:border-[var(--aura-amber)] md:h-10 md:text-sm"
-          />
-        </div>
-        <PackPicker value={pack} onChange={setPack} />
-        <div className="flex gap-2">
-          <label className="relative min-w-0 flex-1">
-            <span className="sr-only">Цена за пачку</span>
+        </button>
+        <form
+          onSubmit={addFlavor}
+          className={`space-y-3 p-3 pt-0 md:block md:pt-3 ${addOpen ? "block" : "hidden"}`}
+        >
+          <p className="hidden px-1 text-[11px] tracking-[0.16em] text-[var(--aura-muted)] uppercase md:block">
+            Новая позиция
+          </p>
+          <div className="grid gap-2 sm:grid-cols-2">
             <input
-              value={price}
-              onChange={(e) => setPrice(e.target.value)}
-              inputMode="decimal"
-              placeholder="Цена за 1 пачку"
-              className="h-11 w-full rounded-xl border border-white/12 bg-black/40 px-3 pr-8 text-base outline-none placeholder:text-[var(--aura-muted)]/70 focus:border-[var(--aura-amber)] md:h-10 md:text-sm"
+              value={lineName}
+              onChange={(e) => setLineName(e.target.value)}
+              placeholder="Линейка, например Core"
+              list="brand-lines"
+              required
+              maxLength={40}
+              className="h-11 rounded-xl border border-white/12 bg-black/40 px-3 text-base outline-none placeholder:text-[var(--aura-muted)]/70 focus:border-[var(--aura-amber)] md:h-10 md:text-sm"
             />
-            <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-[var(--aura-muted)]">
-              ₽
-            </span>
-          </label>
-          <button
-            type="submit"
-            disabled={adding || !canCreate}
-            className="flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-[var(--aura-glow)] px-4 text-sm font-semibold text-black transition hover:brightness-110 active:scale-95 disabled:opacity-50 md:h-10"
-          >
-            <Plus className="size-4" aria-hidden />
-            <span className="hidden sm:inline">{adding ? "Добавляю…" : "Добавить"}</span>
-          </button>
-        </div>
-      </form>
+            <datalist id="brand-lines">
+              {lineOptions.map((line) => (
+                <option key={line} value={line} />
+              ))}
+            </datalist>
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Аромат"
+              required
+              maxLength={80}
+              className="h-11 rounded-xl border border-white/12 bg-black/40 px-3 text-base outline-none placeholder:text-[var(--aura-muted)]/70 focus:border-[var(--aura-amber)] md:h-10 md:text-sm"
+            />
+          </div>
+          <PackPicker value={pack} onChange={setPack} />
+          <div className="flex gap-2">
+            <label className="relative min-w-0 flex-1">
+              <span className="sr-only">Цена за пачку</span>
+              <input
+                value={price}
+                onChange={(e) => setPrice(e.target.value)}
+                inputMode="decimal"
+                placeholder="Цена за 1 пачку"
+                className="h-11 w-full rounded-xl border border-white/12 bg-black/40 px-3 pr-8 text-base outline-none placeholder:text-[var(--aura-muted)]/70 focus:border-[var(--aura-amber)] md:h-10 md:text-sm"
+              />
+              <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-[var(--aura-muted)]">
+                ₽
+              </span>
+            </label>
+            <button
+              type="submit"
+              disabled={adding || !canCreate}
+              className="stash-hit flex h-11 shrink-0 items-center gap-1.5 rounded-xl border border-transparent bg-[var(--aura-glow)] px-4 text-sm font-semibold text-black transition hover:brightness-110 active:scale-95 disabled:opacity-50 md:h-10"
+            >
+              <Plus className="size-4" aria-hidden />
+              <span className="hidden sm:inline">{adding ? "Добавляю…" : "Добавить"}</span>
+            </button>
+          </div>
+        </form>
+      </div>
       {addError ? <p className="text-sm text-red-400">{addError}</p> : null}
 
       <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#121110]/85">
@@ -230,7 +248,7 @@ export function BrandPanel({
                     setFilter(f.key);
                     setPage(0);
                   }}
-                  className={`stash-hit flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-transparent px-3 text-sm md:flex-none ${
+                  className={`stash-hit flex h-11 flex-1 items-center justify-center gap-1.5 rounded-lg border border-transparent px-3 text-sm md:h-9 md:flex-none ${
                     active
                       ? "border-[var(--aura-amber)]/35 bg-[var(--aura-amber)]/20 text-[#f0a65a] ring-1 ring-inset ring-[var(--aura-amber)]/40"
                       : "bg-white/5 text-[var(--aura-white)]/75"
@@ -261,7 +279,7 @@ export function BrandPanel({
                   setGramsSort((prev) => (prev === key ? "default" : key));
                   setPage(0);
                 }}
-                className={`stash-hit flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg border border-transparent px-2 text-sm md:h-9 md:flex-none md:px-3 ${
+                className={`stash-hit flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg border border-transparent px-2 text-sm md:h-9 md:flex-none md:px-3 ${
                   active
                     ? "border-[var(--aura-amber)]/35 bg-[var(--aura-amber)]/20 text-[#f0a65a] ring-1 ring-inset ring-[var(--aura-amber)]/40"
                     : "bg-white/5 text-[var(--aura-white)]/75"
@@ -286,7 +304,7 @@ export function BrandPanel({
                     setLineFilter(line);
                     setPage(0);
                   }}
-                  className={`stash-hit h-9 shrink-0 rounded-lg border border-transparent px-3 text-sm ${
+                  className={`stash-hit h-11 shrink-0 rounded-lg border border-transparent px-3 text-sm md:h-9 ${
                     active
                       ? "bg-white/12 text-[var(--aura-white)]"
                       : "text-[var(--aura-muted)]"
@@ -366,7 +384,7 @@ export function BrandPanel({
                   type="button"
                   aria-pressed={pageSize === size}
                   onClick={() => choosePageSize(size)}
-                  className={`h-10 min-w-10 rounded-lg px-2 text-sm tabular-nums ${
+                  className={`stash-hit h-11 min-w-11 rounded-lg border border-transparent px-2 text-sm tabular-nums md:h-10 md:min-w-10 ${
                     pageSize === size
                       ? "bg-[var(--aura-amber)]/20 text-[#f0a65a] ring-1 ring-inset ring-[var(--aura-amber)]/40"
                       : "bg-white/5 text-[var(--aura-muted)]"
@@ -381,7 +399,7 @@ export function BrandPanel({
                 type="button"
                 disabled={currentPage === 0}
                 onClick={() => setPage(currentPage - 1)}
-                className="h-10 rounded-lg bg-white/5 px-3 text-sm disabled:opacity-40"
+                className="stash-hit h-11 rounded-lg border border-transparent bg-white/5 px-3 text-sm disabled:opacity-40 md:h-10"
               >
                 Назад
               </button>
@@ -392,7 +410,7 @@ export function BrandPanel({
                 type="button"
                 disabled={currentPage >= pageCount - 1}
                 onClick={() => setPage(currentPage + 1)}
-                className="h-10 rounded-lg bg-white/5 px-3 text-sm disabled:opacity-40"
+                className="stash-hit h-11 rounded-lg border border-transparent bg-white/5 px-3 text-sm disabled:opacity-40 md:h-10"
               >
                 Дальше
               </button>

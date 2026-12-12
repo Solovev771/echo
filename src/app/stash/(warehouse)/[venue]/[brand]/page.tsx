@@ -83,7 +83,7 @@ export default async function BrandPage({
         <div className="flex items-center justify-between gap-2">
           <a
             href={`/stash/${slug}`}
-            className="-ml-2 flex h-11 items-center gap-1.5 rounded-lg px-2 text-sm text-[var(--aura-muted)] transition hover:text-[var(--aura-white)] md:h-9"
+            className="stash-hit -ml-2 flex h-11 items-center gap-1.5 rounded-lg border border-transparent px-2 text-sm text-[var(--aura-muted)] transition hover:text-[var(--aura-white)] md:h-9"
           >
             <ArrowLeft className="size-4" aria-hidden />
             Склад

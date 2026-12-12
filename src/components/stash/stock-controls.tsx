@@ -81,7 +81,7 @@ export function StockStepper({
         type="button"
         disabled={disabled}
         onClick={() => onAdjust(-step)}
-        className="stash-hit flex h-10 min-w-10 items-center justify-center gap-0.5 rounded-lg border border-white/20 bg-white/5 px-2 text-xs text-[var(--aura-white)]/90 disabled:opacity-40 md:h-8 md:min-w-8"
+        className="stash-hit flex h-11 min-w-11 items-center justify-center gap-0.5 rounded-lg border border-white/20 bg-white/5 px-2 text-xs text-[var(--aura-white)]/90 disabled:opacity-40 md:h-8 md:min-w-8"
         aria-label={`Списать ${labelUnit}`}
       >
         <Minus className="size-3.5" aria-hidden />
@@ -91,7 +91,7 @@ export function StockStepper({
         type="button"
         disabled={disabled}
         onClick={() => onAdjust(step)}
-        className="stash-hit flex h-10 min-w-10 items-center justify-center gap-0.5 rounded-lg border border-[var(--aura-amber)]/55 bg-[var(--aura-amber)]/15 px-2 text-xs font-medium text-[#f0a65a] disabled:opacity-40 md:h-8 md:min-w-8"
+        className="stash-hit flex h-11 min-w-11 items-center justify-center gap-0.5 rounded-lg border border-[var(--aura-amber)]/55 bg-[var(--aura-amber)]/15 px-2 text-xs font-medium text-[#f0a65a] disabled:opacity-40 md:h-8 md:min-w-8"
         aria-label={`Добавить ${labelUnit}`}
       >
         <Plus className="size-3.5" aria-hidden />

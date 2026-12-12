@@ -53,7 +53,7 @@ export default async function RunningLowPage({
           </p>
           <a
             href={`/stash/${venue.slug}`}
-            className="mt-2 rounded-xl bg-white/8 px-4 py-2.5 text-sm transition hover:bg-white/12"
+            className="stash-hit mt-2 flex h-11 items-center justify-center rounded-xl border border-transparent bg-white/8 px-4 text-sm transition hover:bg-white/12"
           >
             К складу
           </a>

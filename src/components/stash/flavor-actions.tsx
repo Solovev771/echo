@@ -121,7 +121,7 @@ function StockDialog({
                 role="tab"
                 aria-selected={active}
                 onClick={() => switchMode(m.key)}
-                className={`flex h-10 items-center justify-center gap-1.5 rounded-lg px-1 text-xs font-medium transition sm:text-sm ${
+                className={`stash-hit flex h-11 items-center justify-center gap-1.5 rounded-lg border border-transparent px-1 text-xs font-medium transition sm:text-sm md:h-10 ${
                   active
                     ? "bg-[var(--aura-amber)]/20 text-[#f0a65a] ring-1 ring-inset ring-[var(--aura-amber)]/40"
                     : "text-[var(--aura-white)]/70 hover:bg-white/5"
@@ -173,7 +173,7 @@ function StockDialog({
                 key={q}
                 type="button"
                 onClick={() => setAmount(String(q))}
-                className="stash-hit flex h-10 min-w-14 flex-1 items-baseline justify-center gap-0.5 rounded-lg border border-white/12 bg-white/5 px-2 text-sm tabular-nums md:h-9"
+                className="stash-hit flex h-11 min-w-14 flex-1 items-baseline justify-center gap-0.5 rounded-lg border border-white/12 bg-white/5 px-2 text-sm tabular-nums md:h-9"
               >
                 <span>{q}</span>
                 <span className="text-[13px] font-black leading-none tracking-tight text-[#f0a65a]" aria-hidden>
@@ -315,7 +315,7 @@ export function PackPicker({ value, onChange }: { value: number; onChange: (gram
             key={grams}
             type="button"
             onClick={() => onChange(grams)}
-            className={`stash-hit flex h-10 items-baseline justify-center gap-0.5 rounded-lg border text-sm tabular-nums ${
+            className={`stash-hit flex h-11 items-baseline justify-center gap-0.5 rounded-lg border text-sm tabular-nums md:h-10 ${
               value === grams
                 ? "border-[var(--aura-amber)]/60 bg-[var(--aura-amber)]/20 text-[#f0a65a]"
                 : "border-white/12 bg-white/5"
@@ -427,7 +427,7 @@ export function FlavorControls({
       <button
         type="button"
         onClick={() => open({ kind: "stock", mode: "in" })}
-        className="stash-hit shrink-0 rounded-md border border-transparent md:justify-self-center"
+        className="stash-hit flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-transparent px-1 md:min-h-0 md:min-w-0 md:justify-self-center md:rounded-md md:px-0"
         aria-label={`Изменить остаток: ${flavor.name}`}
         title="Приход, расход или инвентаризация"
       >
@@ -441,7 +441,7 @@ export function FlavorControls({
         />
         <DropdownMenu>
           <DropdownMenuTrigger
-            className="stash-hit flex size-10 items-center justify-center rounded-lg border border-transparent text-[var(--aura-muted)] data-[popup-open]:bg-white/10 md:size-8"
+            className="stash-hit flex size-11 items-center justify-center rounded-lg border border-transparent text-[var(--aura-muted)] data-[popup-open]:bg-white/10 md:size-8"
             aria-label={`Действия: ${flavor.name}`}
           >
             <MoreHorizontal className="size-4.5" aria-hidden />

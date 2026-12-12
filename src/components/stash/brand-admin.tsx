@@ -175,7 +175,7 @@ export function BrandMenu({
     <>
       <DropdownMenu>
         <DropdownMenuTrigger
-          className="flex size-10 items-center justify-center rounded-lg border border-white/12 text-[var(--aura-muted)] transition hover:border-[var(--aura-amber)]/45 hover:text-[var(--aura-white)] data-[popup-open]:bg-white/10 md:size-9"
+          className="stash-hit flex size-11 items-center justify-center rounded-lg border border-white/12 text-[var(--aura-muted)] transition hover:border-[var(--aura-amber)]/45 hover:text-[var(--aura-white)] data-[popup-open]:bg-white/10 md:size-9"
           aria-label="Действия с брендом"
         >
           <MoreHorizontal className="size-4" aria-hidden />

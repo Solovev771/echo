@@ -93,7 +93,7 @@ export function BrandTable({ venueSlug, rows }: { venueSlug: string; rows: Brand
             aria-pressed={gramsDesc}
             title="По убыванию количества"
             onClick={() => setGramsSort("desc")}
-            className={`stash-hit flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg border border-transparent px-2 text-sm ${
+            className={`stash-hit flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg border border-transparent px-2 text-sm ${
               gramsDesc
                 ? "border-[var(--aura-amber)]/35 bg-[var(--aura-amber)]/20 text-[#f0a65a] ring-1 ring-inset ring-[var(--aura-amber)]/40"
                 : "bg-white/5 text-[var(--aura-white)]/75"
@@ -107,7 +107,7 @@ export function BrandTable({ venueSlug, rows }: { venueSlug: string; rows: Brand
             aria-pressed={gramsAsc}
             title="По нарастанию количества"
             onClick={() => setGramsSort("asc")}
-            className={`stash-hit flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg border border-transparent px-2 text-sm ${
+            className={`stash-hit flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg border border-transparent px-2 text-sm ${
               gramsAsc
                 ? "border-[var(--aura-amber)]/35 bg-[var(--aura-amber)]/20 text-[#f0a65a] ring-1 ring-inset ring-[var(--aura-amber)]/40"
                 : "bg-white/5 text-[var(--aura-white)]/75"
@@ -210,7 +210,10 @@ export function BrandTable({ venueSlug, rows }: { venueSlug: string; rows: Brand
         {visible.map((row, i) => (
           <li key={row.id} className={i > 0 ? "border-t border-white/6" : undefined}>
             <div className="stash-row flex min-h-14 items-center gap-2 px-4 py-3">
-              <a href={`/stash/${venueSlug}/${row.id}`} className="min-w-0 flex-1">
+              <a
+                href={`/stash/${venueSlug}/${row.id}`}
+                className="stash-hit min-h-11 min-w-0 flex-1 rounded-lg border border-transparent py-1"
+              >
                 <span className="block truncate font-semibold">{row.name}</span>
                 <span className="block text-xs text-[var(--aura-muted)] tabular-nums">
                   {row.flavorCount
@@ -221,14 +224,18 @@ export function BrandTable({ venueSlug, rows }: { venueSlug: string; rows: Brand
               {row.orderCount > 0 ? (
                 <a
                   href={`/stash/${venueSlug}/${row.id}#zakaz`}
-                  className="shrink-0 rounded-md border border-[#f0a65a]/35 bg-[var(--aura-amber)]/15 px-2 py-1 text-[11px] font-semibold text-[#f0a65a]"
+                  className="stash-hit flex min-h-11 shrink-0 items-center rounded-lg border border-[#f0a65a]/35 bg-[var(--aura-amber)]/15 px-2.5 text-[11px] font-semibold text-[#f0a65a]"
                 >
                   Заказ {row.orderCount}
                 </a>
               ) : null}
               {row.attention > 0 ? <AttentionBadge count={row.attention} /> : null}
-              <a href={`/stash/${venueSlug}/${row.id}`} aria-label={`Открыть ${row.name}`}>
-                <ChevronRight className="size-4 shrink-0 text-[var(--aura-muted)]" aria-hidden />
+              <a
+                href={`/stash/${venueSlug}/${row.id}`}
+                aria-label={`Открыть ${row.name}`}
+                className="stash-hit flex size-11 shrink-0 items-center justify-center rounded-lg border border-transparent text-[var(--aura-muted)]"
+              >
+                <ChevronRight className="size-4" aria-hidden />
               </a>
             </div>
           </li>
@@ -281,13 +288,13 @@ export function SearchInput({
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         enterKeyHint="search"
-        className="h-11 w-full rounded-xl border border-white/12 bg-black/40 pr-9 pl-9 text-base outline-none placeholder:text-[var(--aura-muted)]/70 focus:border-[var(--aura-amber)] focus:ring-2 focus:ring-[#f0a65a]/35 md:h-10 md:text-sm [&::-webkit-search-cancel-button]:hidden"
+        className="h-11 w-full rounded-xl border border-white/12 bg-black/40 pr-12 pl-9 text-base outline-none placeholder:text-[var(--aura-muted)]/70 focus:border-[var(--aura-amber)] focus:ring-2 focus:ring-[#f0a65a]/35 md:h-10 md:pr-9 md:text-sm [&::-webkit-search-cancel-button]:hidden"
       />
       {value ? (
         <button
           type="button"
           onClick={() => onChange("")}
-          className="stash-hit absolute top-1/2 right-2 flex size-7 -translate-y-1/2 items-center justify-center rounded-md border border-transparent text-[var(--aura-muted)]"
+          className="stash-hit absolute top-1/2 right-1 flex size-11 -translate-y-1/2 items-center justify-center rounded-lg border border-transparent text-[var(--aura-muted)] md:right-2 md:size-8"
           aria-label="Очистить поиск"
         >
           <X className="size-4" aria-hidden />

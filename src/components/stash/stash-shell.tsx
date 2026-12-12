@@ -271,7 +271,7 @@ export function StashShell({
             <button
               type="button"
               onClick={logout}
-              className="stash-hit flex size-10 items-center justify-center rounded-lg border border-transparent text-[var(--aura-muted)]"
+              className="stash-hit flex size-11 items-center justify-center rounded-lg border border-transparent text-[var(--aura-muted)]"
               aria-label="Выйти"
             >
               <LogOut className="size-4.5" aria-hidden />
@@ -288,7 +288,7 @@ export function StashShell({
                     href={`/stash/${v.slug}${suffix}`}
                     role="tab"
                     aria-selected={active}
-                    className={`stash-hit flex-1 rounded-lg border border-transparent px-3 py-2 text-center text-sm font-medium ${
+                    className={`stash-hit flex min-h-11 flex-1 items-center justify-center rounded-lg border border-transparent px-3 text-center text-sm font-medium ${
                       active
                         ? "bg-[var(--aura-glow)] text-black"
                         : "bg-white/5 text-[var(--aura-white)]/75"

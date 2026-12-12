@@ -77,16 +77,17 @@ export default async function VenueBrandsPage({
           <h1 className="text-2xl font-semibold md:text-3xl">Склад</h1>
           <div className="flex flex-wrap gap-2">
             {user.role === "admin" ? <AddBrandButton venueSlug={venue.slug} /> : null}
+            {/* Phone: Инвентаризация / Заказ live in Ещё — keep header to Поставка only. */}
             <a
               href={`/stash/${venue.slug}/inventory`}
-              className="stash-hit flex h-11 items-center gap-1.5 rounded-xl border border-white/12 bg-white/5 px-4 text-sm font-semibold md:h-10"
+              className="stash-hit hidden h-11 items-center gap-1.5 rounded-xl border border-white/12 bg-white/5 px-4 text-sm font-semibold md:flex md:h-10"
             >
               <ClipboardCheck className="size-4" aria-hidden />
               Инвентаризация
             </a>
             <a
               href={`/stash/${venue.slug}/low#zakaz`}
-              className="stash-hit flex h-11 items-center gap-1.5 rounded-xl border border-white/12 bg-white/5 px-4 text-sm font-semibold md:h-10"
+              className="stash-hit hidden h-11 items-center gap-1.5 rounded-xl border border-white/12 bg-white/5 px-4 text-sm font-semibold md:flex md:h-10"
             >
               <ClipboardList className="size-4" aria-hidden />
               Заказ

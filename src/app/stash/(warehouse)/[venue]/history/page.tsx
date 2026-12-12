@@ -115,7 +115,7 @@ export default async function HistoryPage({
               key={f.key}
               href={historyHref(slug, { kind: f.key, user: userId })}
               aria-current={active ? "page" : undefined}
-              className={`stash-hit flex h-10 shrink-0 items-center rounded-full border border-transparent px-4 text-sm md:h-9 ${
+              className={`stash-hit flex h-11 shrink-0 items-center rounded-full border border-transparent px-4 text-sm md:h-9 ${
                 active
                   ? "bg-[var(--aura-amber)]/20 text-[#f0a65a] ring-1 ring-inset ring-[var(--aura-amber)]/40"
                   : "bg-white/5 text-[var(--aura-white)]/75"
@@ -132,7 +132,7 @@ export default async function HistoryPage({
           <a
             href={historyHref(slug, { kind: filter.key })}
             aria-current={userId ? undefined : "page"}
-            className={`stash-hit flex h-10 shrink-0 items-center rounded-full border border-transparent px-4 text-sm md:h-9 ${
+            className={`stash-hit flex h-11 shrink-0 items-center rounded-full border border-transparent px-4 text-sm md:h-9 ${
               userId
                 ? "bg-white/5 text-[var(--aura-white)]/75"
                 : "bg-[var(--aura-amber)]/20 text-[#f0a65a] ring-1 ring-inset ring-[var(--aura-amber)]/40"
@@ -147,7 +147,7 @@ export default async function HistoryPage({
                 key={personRow.id}
                 href={historyHref(slug, { kind: filter.key, user: personRow.id })}
                 aria-current={active ? "page" : undefined}
-                className={`stash-hit flex h-10 shrink-0 items-center rounded-full border border-transparent px-4 text-sm md:h-9 ${
+                className={`stash-hit flex h-11 shrink-0 items-center rounded-full border border-transparent px-4 text-sm md:h-9 ${
                   active
                     ? "bg-[var(--aura-amber)]/20 text-[#f0a65a] ring-1 ring-inset ring-[var(--aura-amber)]/40"
                     : "bg-white/5 text-[var(--aura-white)]/75"
@@ -254,7 +254,7 @@ function MovementItem({ row, first, slug }: { row: MovementRow; first: boolean; 
         {row.supplyId ? (
           <a
             href={`/stash/${slug}/supplies/${row.supplyId}`}
-            className="mt-1.5 inline-flex h-7 max-w-full items-center gap-1 rounded-md bg-emerald-500/12 px-2 text-[11px] font-medium text-emerald-300 ring-1 ring-inset ring-emerald-400/20 transition hover:bg-emerald-500/20"
+            className="stash-hit mt-1.5 inline-flex h-11 max-w-full items-center gap-1.5 rounded-lg border border-transparent bg-emerald-500/12 px-3 text-xs font-medium text-emerald-300 ring-1 ring-inset ring-emerald-400/20 md:h-9"
           >
             <Truck className="size-3 shrink-0" aria-hidden />
             <span className="truncate">{row.note || "Поставка"}</span>
