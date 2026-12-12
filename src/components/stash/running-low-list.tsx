@@ -84,13 +84,17 @@ export function RunningLowList({
         r.flavorId === row.flavorId ? { ...r, grams: Math.max(0, r.grams + delta) } : r,
       ),
     );
-    const ok = await adjust(row.flavorId, delta, (grams) => {
+    const result = await adjust(row.flavorId, delta, (grams) => {
       setLocal((list) => list.map((r) => (r.flavorId === row.flavorId ? { ...r, grams } : r)));
     });
-    if (!ok) {
+    if (!result.ok) {
       setLocal((list) =>
         list.map((r) => (r.flavorId === row.flavorId ? { ...r, grams: previous } : r)),
       );
+      // Deleted elsewhere — drop the ghost row without a full page reload.
+      if (/не найден/i.test(result.error)) {
+        setLocal((list) => list.filter((r) => r.flavorId !== row.flavorId));
+      }
     }
   }
 

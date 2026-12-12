@@ -114,6 +114,11 @@ export function useApi() {
     url: string,
     method: "POST" | "PATCH" | "DELETE",
     body: unknown,
+    opts?: {
+      /** Default true. Set false to update local UI first, then reload yourself. */
+      reload?: boolean;
+      onError?: (message: string) => void;
+    },
   ): Promise<boolean> {
     setBusy(true);
     setError("");
@@ -126,13 +131,17 @@ export function useApi() {
       });
       if (!result.ok) {
         setError(result.error);
+        opts?.onError?.(result.error);
         return false;
       }
+      if (opts?.reload === false) return true;
       // Full reload — soft router.refresh() often stalls on desktop after a write.
       window.location.reload();
       return true;
     } catch {
-      setError("Нет связи с сервером");
+      const message = "Нет связи с сервером";
+      setError(message);
+      opts?.onError?.(message);
       return false;
     } finally {
       setBusy(false);

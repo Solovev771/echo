@@ -62,7 +62,11 @@ export function OrderListCard({
   }
 
   async function showPreview() {
-    if (preview || busy) return;
+    if (busy) return;
+    if (preview) {
+      setPreview(null);
+      return;
+    }
     setError("");
     setBusy(true);
     try {
@@ -119,14 +123,15 @@ export function OrderListCard({
           <Download className="size-4" aria-hidden />
           Скачать .txt
         </a>
-        {total > 0 && !preview ? (
+        {total > 0 ? (
           <button
             type="button"
             onClick={showPreview}
             disabled={busy}
+            aria-expanded={Boolean(preview)}
             className="stash-hit inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/12 bg-transparent px-3 text-sm text-[var(--aura-muted)] disabled:opacity-50 sm:w-auto"
           >
-            Показать текст
+            {preview ? "Скрыть текст" : "Показать текст"}
           </button>
         ) : null}
       </div>

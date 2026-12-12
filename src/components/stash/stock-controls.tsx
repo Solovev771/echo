@@ -13,7 +13,7 @@ export function useStockAdjust(venueSlug: string) {
     flavorId: string,
     delta: number,
     onGrams?: (grams: number) => void,
-  ): Promise<boolean> {
+  ): Promise<{ ok: true } | { ok: false; error: string }> {
     setBusy(flavorId);
     setError("");
     try {
@@ -24,17 +24,18 @@ export function useStockAdjust(venueSlug: string) {
       });
       if (!result.ok) {
         setError(result.error);
-        return false;
+        return { ok: false, error: result.error };
       }
       if (typeof result.data.grams === "number" && onGrams) {
         onGrams(result.data.grams);
-        return true;
+        return { ok: true };
       }
       window.location.reload();
-      return true;
+      return { ok: true };
     } catch {
-      setError("Нет связи с сервером");
-      return false;
+      const message = "Нет связи с сервером";
+      setError(message);
+      return { ok: false, error: message };
     } finally {
       setBusy(null);
     }

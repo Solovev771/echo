@@ -2,7 +2,7 @@
 
 import { stashFetch } from "@/stash/client-fetch";
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, Plus } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { SearchInput } from "@/components/stash/brand-table";
 import { FlavorControls, PackPicker } from "@/components/stash/flavor-actions";
 import { sortByStockGrams, type GramsSortDir } from "@/stash/grams-sort";
@@ -52,6 +52,7 @@ export function BrandPanel({
   initialFlavors: FlavorRow[];
   lowGrams: number;
 }) {
+  const [shelf, setShelf] = useState(initialFlavors);
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [gramsSort, setGramsSort] = useState<GramsSort>("default");
@@ -66,28 +67,94 @@ export function BrandPanel({
   const [addError, setAddError] = useState("");
   /** Phone: keep «Новая позиция» collapsed so shelf list is above the fold. */
   const [addOpen, setAddOpen] = useState(false);
+  const syncing = useRef(false);
+  const shelfRef = useRef(shelf);
+  shelfRef.current = shelf;
+
+  useEffect(() => {
+    setShelf(initialFlavors);
+  }, [initialFlavors]);
+
+  // Drop ghost rows when another session deleted a flavor (or bfcache restored this page).
+  useEffect(() => {
+    async function syncShelf() {
+      if (document.visibilityState !== "visible" || syncing.current) return;
+      syncing.current = true;
+      try {
+        const res = await stashFetch(
+          `/api/stash/flavors?venue=${encodeURIComponent(venueSlug)}&brand=${encodeURIComponent(brandId)}`,
+        );
+        const data = (await res.json().catch(() => null)) as
+          | { ok?: boolean; rows?: FlavorRow[] }
+          | null;
+        if (!res.ok || !data?.ok || !Array.isArray(data.rows)) return;
+
+        const next = data.rows;
+        const nextIds = new Set(next.map((r) => r.id));
+        const prev = shelfRef.current;
+        const prevIds = new Set(prev.map((r) => r.id));
+        const membershipChanged =
+          nextIds.size !== prevIds.size || [...prevIds].some((id) => !nextIds.has(id));
+
+        if (membershipChanged) {
+          // Stats / заказ card above this panel are SSR — hard reload keeps them honest.
+          window.location.reload();
+          return;
+        }
+
+        const gramsChanged = next.some((row) => {
+          const was = prev.find((f) => f.id === row.id);
+          return !was || was.grams !== row.grams;
+        });
+        if (gramsChanged) setShelf(next);
+      } catch {
+        // Offline / VPN blip — keep the open shelf; next focus will retry.
+      } finally {
+        syncing.current = false;
+      }
+    }
+
+    function onVisible() {
+      void syncShelf();
+    }
+    function onPageShow(event: PageTransitionEvent) {
+      if (event.persisted) void syncShelf();
+    }
+
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    window.addEventListener("pageshow", onPageShow);
+    // Stay-open shelf (QA: ghost row for >1 min) — light poll, no soft RSC.
+    const timer = window.setInterval(onVisible, 20_000);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+      window.removeEventListener("pageshow", onPageShow);
+      window.clearInterval(timer);
+    };
+  }, [venueSlug, brandId]);
 
   const counts = useMemo(() => {
-    const c = { all: initialFlavors.length, order: 0, low: 0, out: 0 };
-    for (const f of initialFlavors) {
+    const c = { all: shelf.length, order: 0, low: 0, out: 0 };
+    for (const f of shelf) {
       if (f.grams <= ORDER_MAX_G) c.order += 1;
       const level = stockLevel(f.grams, lowGrams);
       if (level !== "ok") c[level] += 1;
     }
     return c;
-  }, [initialFlavors, lowGrams]);
+  }, [shelf, lowGrams]);
 
   const lineOptions = useMemo(
     () =>
-      [...new Set(initialFlavors.map((f) => f.lineName).filter(Boolean))].sort((a, b) =>
+      [...new Set(shelf.map((f) => f.lineName).filter(Boolean))].sort((a, b) =>
         a.localeCompare(b, "ru"),
       ),
-    [initialFlavors],
+    [shelf],
   );
 
   const flavors = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    const filtered = initialFlavors.filter((f) => {
+    const filtered = shelf.filter((f) => {
       const levelOk =
         filter === "all"
           ? true
@@ -103,7 +170,13 @@ export function BrandPanel({
     if (gramsSort === "default") return filtered;
     // desc = high→low, asc = low→high (numeric grams only)
     return sortByStockGrams(filtered, (f) => f.grams, gramsSort);
-  }, [initialFlavors, q, filter, lineFilter, lowGrams, gramsSort]);
+  }, [shelf, q, filter, lineFilter, lowGrams, gramsSort]);
+
+  function dropFlavor(flavorId: string) {
+    setShelf((prev) => prev.filter((f) => f.id !== flavorId));
+    // Reload so SSR заказ / stats above the list match the pruned shelf.
+    window.location.reload();
+  }
 
   const pageCount = Math.max(1, Math.ceil(flavors.length / pageSize));
   const currentPage = Math.min(page, pageCount - 1);
@@ -280,14 +353,14 @@ export function BrandPanel({
                   setGramsSort((prev) => (prev === key ? "default" : key));
                   setPage(0);
                 }}
-                className={`stash-hit flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg border border-transparent px-2 text-sm md:h-9 md:flex-none md:px-3 ${
+                className={`stash-hit flex h-11 min-w-0 flex-1 items-center justify-center gap-1 rounded-lg border border-transparent px-1.5 text-xs leading-tight md:h-9 md:flex-none md:gap-1.5 md:px-3 md:text-sm ${
                   active
                     ? "border-[var(--aura-amber)]/35 bg-[var(--aura-amber)]/20 text-[#f0a65a] ring-1 ring-inset ring-[var(--aura-amber)]/40"
                     : "bg-white/5 text-[var(--aura-white)]/75"
                 }`}
               >
                 <Icon className="size-3.5 shrink-0" aria-hidden />
-                <span className="truncate">{short}</span>
+                <span className="text-center whitespace-normal">{short}</span>
               </button>
             );
           })}
@@ -320,7 +393,7 @@ export function BrandPanel({
 
         {flavors.length === 0 ? (
           <p className="px-4 py-8 text-center text-sm text-[var(--aura-muted)]">
-            {initialFlavors.length === 0
+            {shelf.length === 0
               ? "Ароматов пока нет — добавьте первый выше."
               : "Под фильтр ничего не попало."}
           </p>
@@ -369,7 +442,12 @@ export function BrandPanel({
                         : ""}
                     </span>
                   </span>
-                  <FlavorControls venueSlug={venueSlug} flavor={flavor} lowGrams={lowGrams} />
+                  <FlavorControls
+                    venueSlug={venueSlug}
+                    flavor={flavor}
+                    lowGrams={lowGrams}
+                    onFlavorGone={dropFlavor}
+                  />
                 </li>
               ))}
             </ul>

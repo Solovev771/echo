@@ -1,13 +1,58 @@
 import { and, eq, ne } from "drizzle-orm";
-import { NextResponse } from "next/server";
+import { connection, NextResponse } from "next/server";
 import { z } from "zod";
 import { canAccessVenue } from "@/stash/access";
 import { apiUser, apiVenue, jsonError, readBody } from "@/stash/api";
-import { db } from "@/stash/db";
+import { db, raw } from "@/stash/db";
+import { ensureStash } from "@/stash/ensure";
 import { id } from "@/stash/ids";
 import { recordMovement } from "@/stash/movements";
 import { isPackGrams, PACK_GRAMS_ERROR } from "@/stash/packs";
 import { brands, flavors, lines, stock } from "@/stash/schema";
+
+/** Live shelf snapshot for a brand — used to drop rows deleted in another session. */
+export async function GET(request: Request) {
+  await connection();
+  await ensureStash();
+  const auth = await apiUser();
+  if (!auth.ok) return auth.response;
+
+  const url = new URL(request.url);
+  const venueSlug = url.searchParams.get("venue")?.trim() ?? "";
+  const brandId = url.searchParams.get("brand")?.trim() ?? "";
+  if (!venueSlug || !brandId) return jsonError("Нужны venue и brand", 400);
+
+  const venue = await apiVenue(auth.user, venueSlug);
+  if (!venue) return jsonError("Нет доступа", 403);
+
+  const brand = await db().query.brands.findFirst({ where: eq(brands.id, brandId) });
+  if (!brand) return jsonError("Бренд не найден", 404);
+
+  const shelf = await raw().execute({
+    sql: `
+      SELECT f.id AS id, f.name AS name, f.pack_grams AS pack_grams,
+        f.price_kopecks AS price_kopecks, s.grams AS grams,
+        COALESCE(l.name, '') AS line_name
+      FROM stock s
+      JOIN flavors f ON f.id = s.flavor_id
+      LEFT JOIN lines l ON l.id = f.line_id AND f.line_id != ''
+      WHERE s.venue_id = ? AND f.brand_id = ?
+      ORDER BY f.name
+    `,
+    args: [venue.id, brandId],
+  });
+
+  const rows = shelf.rows.map((r) => ({
+    id: String(r.id),
+    name: String(r.name ?? ""),
+    grams: Number(r.grams ?? 0),
+    lineName: String(r.line_name ?? ""),
+    packGrams: Number(r.pack_grams ?? 0),
+    priceKopecks: r.price_kopecks == null ? null : Number(r.price_kopecks),
+  }));
+
+  return NextResponse.json({ ok: true, rows });
+}
 
 const nameSchema = z.string().trim().min(1).max(80);
 const lineSchema = z.string().trim().min(1).max(40);

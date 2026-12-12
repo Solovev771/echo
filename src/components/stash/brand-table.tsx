@@ -93,28 +93,28 @@ export function BrandTable({ venueSlug, rows }: { venueSlug: string; rows: Brand
             aria-pressed={gramsDesc}
             title="По убыванию количества"
             onClick={() => setGramsSort("desc")}
-            className={`stash-hit flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg border border-transparent px-2 text-sm ${
+            className={`stash-hit flex h-11 min-w-0 flex-1 items-center justify-center gap-1 rounded-lg border border-transparent px-1.5 text-xs leading-tight ${
               gramsDesc
                 ? "border-[var(--aura-amber)]/35 bg-[var(--aura-amber)]/20 text-[#f0a65a] ring-1 ring-inset ring-[var(--aura-amber)]/40"
                 : "bg-white/5 text-[var(--aura-white)]/75"
             }`}
           >
             <ArrowDownWideNarrow className="size-3.5 shrink-0" aria-hidden />
-            <span className="truncate">Больше → меньше</span>
+            <span className="text-center whitespace-normal">Больше → меньше</span>
           </button>
           <button
             type="button"
             aria-pressed={gramsAsc}
             title="По нарастанию количества"
             onClick={() => setGramsSort("asc")}
-            className={`stash-hit flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg border border-transparent px-2 text-sm ${
+            className={`stash-hit flex h-11 min-w-0 flex-1 items-center justify-center gap-1 rounded-lg border border-transparent px-1.5 text-xs leading-tight ${
               gramsAsc
                 ? "border-[var(--aura-amber)]/35 bg-[var(--aura-amber)]/20 text-[#f0a65a] ring-1 ring-inset ring-[var(--aura-amber)]/40"
                 : "bg-white/5 text-[var(--aura-white)]/75"
             }`}
           >
             <ArrowUpNarrowWide className="size-3.5 shrink-0" aria-hidden />
-            <span className="truncate">Меньше → больше</span>
+            <span className="text-center whitespace-normal">Меньше → больше</span>
           </button>
         </div>
       </div>
@@ -254,7 +254,11 @@ export function BrandTable({ venueSlug, rows }: { venueSlug: string; rows: Brand
 
       {visible.length === 0 ? (
         <p className="px-3 py-6 text-center text-sm text-[var(--aura-muted)]">
-          Ничего не нашлось по запросу «{q.trim()}».
+          {rows.length === 0
+            ? "Пока пусто — брендов на складе нет."
+            : q.trim()
+              ? `Ничего не нашлось по запросу «${q.trim()}».`
+              : "Ничего не нашлось."}
         </p>
       ) : null}
 

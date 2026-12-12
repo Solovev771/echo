@@ -57,12 +57,14 @@ function StockDialog({
   venueSlug,
   flavor,
   initialMode,
+  onFlavorGone,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   venueSlug: string;
   flavor: FlavorRef;
   initialMode: StockMode;
+  onFlavorGone?: (flavorId: string) => void;
 }) {
   const [mode, setMode] = useState<StockMode>(initialMode);
   const [amount, setAmount] = useState(initialMode === "set" ? String(flavor.grams) : "");
@@ -90,12 +92,21 @@ function StockDialog({
       mode === "set"
         ? { setGrams: value }
         : { deltaGrams: mode === "in" ? value : -value };
-    const ok = await call("/api/stash/stock", "POST", {
-      venueSlug,
-      flavorId: flavor.id,
-      note: note.trim() || undefined,
-      ...payload,
-    });
+    const ok = await call(
+      "/api/stash/stock",
+      "POST",
+      {
+        venueSlug,
+        flavorId: flavor.id,
+        note: note.trim() || undefined,
+        ...payload,
+      },
+      {
+        onError: (message) => {
+          if (/не найден/i.test(message)) onFlavorGone?.(flavor.id);
+        },
+      },
+    );
     if (ok) onOpenChange(false);
   }
 
@@ -343,17 +354,27 @@ function DeleteDialog({
   onOpenChange,
   venueSlug,
   flavor,
+  onDeleted,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   venueSlug: string;
   flavor: FlavorRef;
+  onDeleted?: (flavorId: string) => void;
 }) {
   const { call, busy, error } = useApi();
 
   async function confirm() {
-    const ok = await call("/api/stash/flavors", "DELETE", { venueSlug, flavorId: flavor.id });
-    if (ok) onOpenChange(false);
+    const ok = await call(
+      "/api/stash/flavors",
+      "DELETE",
+      { venueSlug, flavorId: flavor.id },
+      { reload: false },
+    );
+    if (!ok) return;
+    // Drop the row immediately so a slow reload cannot leave a ghost on the shelf.
+    onDeleted?.(flavor.id);
+    onOpenChange(false);
   }
 
   return (
@@ -392,11 +413,14 @@ export function FlavorControls({
   flavor,
   editable = true,
   lowGrams,
+  onFlavorGone,
 }: {
   venueSlug: string;
   flavor: FlavorRef;
   editable?: boolean;
   lowGrams?: number;
+  /** Called when this flavor was deleted here or is gone on the server (404). */
+  onFlavorGone?: (flavorId: string) => void;
 }) {
   const { adjust, busy, error } = useStockAdjust(venueSlug);
   const [grams, setGrams] = useState(flavor.grams);
@@ -418,8 +442,11 @@ export function FlavorControls({
   async function step(delta: number) {
     const previous = grams;
     setGrams(Math.max(0, previous + delta));
-    const ok = await adjust(flavor.id, delta, setGrams);
-    if (!ok) setGrams(previous);
+    const result = await adjust(flavor.id, delta, setGrams);
+    if (!result.ok) {
+      setGrams(previous);
+      if (/не найден/i.test(result.error)) onFlavorGone?.(flavor.id);
+    }
   }
 
   return (
@@ -491,13 +518,21 @@ export function FlavorControls({
           venueSlug={venueSlug}
           flavor={{ ...flavor, grams }}
           initialMode={dialog.mode}
+          onFlavorGone={onFlavorGone}
         />
       ) : null}
       {dialog?.kind === "rename" ? (
         <RenameDialog key={dialogKey} open onOpenChange={close} venueSlug={venueSlug} flavor={{ ...flavor, grams }} />
       ) : null}
       {dialog?.kind === "delete" ? (
-        <DeleteDialog key={dialogKey} open onOpenChange={close} venueSlug={venueSlug} flavor={{ ...flavor, grams }} />
+        <DeleteDialog
+          key={dialogKey}
+          open
+          onOpenChange={close}
+          venueSlug={venueSlug}
+          flavor={{ ...flavor, grams }}
+          onDeleted={onFlavorGone}
+        />
       ) : null}
     </>
   );
