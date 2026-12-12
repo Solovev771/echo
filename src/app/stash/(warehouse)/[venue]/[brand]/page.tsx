@@ -145,9 +145,12 @@ export default async function BrandPage({
         brandCount={orderStats.brandCount}
         dense
       />
-      <p className="-mt-1 text-center text-[11px] text-[var(--aura-muted)] md:text-xs">
-        Общий заказ —{" "}
-        <a href={`/stash/${slug}/low#zakaz`} className="text-[#f0a65a] hover:underline">
+      <p className="-mt-1 flex justify-center text-[11px] text-[var(--aura-muted)] md:text-xs">
+        <a
+          href={`/stash/${slug}/low#zakaz`}
+          className="stash-hit inline-flex min-h-11 items-center gap-1 rounded-lg border border-transparent px-2 text-[#f0a65a] hover:bg-white/5"
+        >
+          <span className="text-[var(--aura-muted)]">Общий заказ —</span>
           Заканчивается → Заказ
         </a>
       </p>
